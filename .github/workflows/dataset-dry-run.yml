@@ -17,6 +17,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Match the repository object format
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "${#EXPECTED_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) echo "Unexpected commit ID length"; exit 1 ;;
+          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
