@@ -1,0 +1,30 @@
+@base <https://dbpedians.dbpedia.org/v/dbpedians.ttl> .
+
+@prefix dbpedians: <https://dbpedians.dbpedia.org/v/dbpedians.ttl#> .
+
+@prefix dbo:  <http://dbpedia.org/ontology/> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<>
+    a owl:Ontology ;
+    rdfs:label "DBpedians vocabulary"@en ;
+    dct:title "DBpedians vocabulary"@en ;
+    dct:description "A small vocabulary for extending profiles of DBpedians. One part is technical and supports simple-to-manually-edit properties, that will later be normalized by DBpedians KG crawlers, validators, and enrichment pipelines, ultimately building up utility in the eco-system. Another part will be track contributions for DBpedia. Yet another part will just be for fun and ideas like modelling geek code or whatever people come up with in their pull requests."@en ;
+    dct:license <https://dalicc.net/licenselibrary/CC-BY-4.0> ;
+    vann:preferredNamespacePrefix "dbpedians" ;
+    vann:preferredNamespaceUri "https://dbpedians.dbpedia.org/v/dbpedians.ttl#" ;
+    owl:versionInfo "0.1.0" .
+
+dbpedians:candidateLinks
+    a owl:ObjectProperty ;
+    rdfs:label "candidate links"@en ;
+    rdfs:comment "Links supplied by a profile author as unclassified external links related to the person. These links are candidates for later classification by DBpedians crawlers and validators. No strong identity semantics should be inferred directly from this property. Cleanup is documented in the README"@en ;
+    rdfs:domain dbo:Person ;
+    rdfs:range rdfs:Resource .

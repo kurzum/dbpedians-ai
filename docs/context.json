@@ -1,0 +1,61 @@
+{
+  "@context": {
+	"dbpedians": "https://dbpedians.dbpedia.org/v/dbpedians.ttl#",
+    "foaf": "http://xmlns.com/foaf/0.1/",
+    "dbo": "http://dbpedia.org/ontology/",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "schema": "https://schema.org/",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "dct": "http://purl.org/dc/terms/",
+
+    "Person": "foaf:Person",
+    "DBpedian": "dbo:DBpedian",
+    "PersonalProfileDocument": "foaf:PersonalProfileDocument",
+
+    "maker": {
+      "@id": "foaf:maker",
+      "@type": "@id"
+    },
+    "primaryTopic": {
+      "@id": "foaf:primaryTopic",
+      "@type": "@id"
+    },
+    "name": "foaf:name",
+    "nick": "foaf:nick",
+    "homepage": {
+      "@id": "foaf:homepage",
+      "@type": "@id"
+    },
+    "img": {
+      "@id": "foaf:img",
+      "@type": "@id"
+    },
+
+    "owl:sameAs": {
+      "@id": "owl:sameAs",
+      "@type": "@id"
+    },
+    "foaf:account": {
+      "@id": "foaf:account",
+      "@type": "@id"
+    },
+    "schema:sameAs": {
+      "@id": "schema:sameAs",
+      "@type": "@id"
+    },
+
+    "workplaceHomepage": {
+      "@id": "foaf:workplaceHomepage",
+      "@type": "@id"
+    },
+    "license": {
+      "@id": "dct:license",
+      "@type": "@id"
+    },
+    "candidateLinks": {
+	  "@id": "dbpedians:candidateLinks",
+      "@type": "@id"
+    }
+    
+  }
+}
