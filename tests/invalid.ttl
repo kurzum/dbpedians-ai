@@ -1,0 +1,5 @@
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+<https://example.test/wrong.ttl#me> a foaf:Person ;
+  foaf:name "Wrong Demo" ;
+  owl:sameAs <https://dbpedians.dbpedia.org/id/another-handle#me> .

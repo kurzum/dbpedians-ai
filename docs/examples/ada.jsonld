@@ -1,0 +1,19 @@
+{
+  "@context": [
+    "https://dbpedians.dbpedia.org/context.json",
+    {"description": "schema:description", "affiliation": "schema:affiliation",
+     "expertise": "dbpedians:expertise", "project": "dbpedians:project",
+     "contribution": "dbpedians:contribution", "country": "dbpedians:country"}
+  ],
+  "@id": "https://example.test/ada.jsonld#me",
+  "@type": "Person",
+  "name": "Ada Demo",
+  "description": "Builds developer tools for multilingual knowledge graphs.",
+  "owl:sameAs": "https://dbpedians.dbpedia.org/id/ada-demo#me",
+  "candidateLinks": ["https://example.test/ada-home", "https://github.com/example"],
+  "affiliation": "Example University",
+  "expertise": ["RDF", "Knowledge graphs"],
+  "project": "Ontology mappings",
+  "contribution": "Documented multilingual mapping conventions.",
+  "country": "Germany"
+}

@@ -1,0 +1,4 @@
+slug	profile_url	enabled	comment
+ada-demo	./ada.jsonld	true	Fictional JSON-LD fixture
+lin-demo	./lin.ttl	true	Fictional Turtle fixture
+sam-demo	./sam.jsonld	true	Fictional JSON-LD fixture

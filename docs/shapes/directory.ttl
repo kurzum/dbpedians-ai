@@ -1,0 +1,22 @@
+@prefix d: <https://dbpedians.dbpedia.org/v/dbpedians.ttl#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+d:PublishedPersonShape a sh:NodeShape ;
+    sh:targetClass d:DBpID ;
+    sh:nodeKind sh:IRI ;
+    sh:pattern "^https://dbpedians[.]dbpedia[.]org/id/[A-Za-z0-9_][A-Za-z0-9_.-]*#me$" ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:minCount 1 ;
+        sh:nodeKind sh:Literal ;
+        sh:minLength 1
+    ] ;
+    sh:property [
+        sh:path dct:source ;
+        sh:minCount 1 ;
+        sh:nodeKind sh:IRI
+    ] ;
+    sh:property [ sh:path foaf:mbox ; sh:maxCount 0 ] ;
+    sh:property [ sh:path d:dbpediaCanUseMyEmailToContactMe ; sh:maxCount 0 ] .
