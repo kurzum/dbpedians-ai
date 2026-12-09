@@ -1,7 +1,7 @@
 name: Dataset release dry run
 on:
   pull_request:
-    branches: [main, dot/dbpedians-implementation]
+    branches: [main, dot/dbpedians-implementation, dot/dataset-release-dry-run]
   workflow_dispatch:
 
 permissions:

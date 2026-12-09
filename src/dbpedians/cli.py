@@ -20,6 +20,7 @@ from .report import write_json, write_report
 from .registry import read_registry
 from .site import path_slug, write_site
 from .validator import validate
+from . import source_state
 
 
 def context_from(assets):
@@ -70,6 +71,15 @@ def crawl(args):
             raise ValueError("Output must be empty or an existing DBpedians build")
     if args.limit is not None and args.limit < 1:
         raise ValueError("--limit must be positive")
+    state_path = args.state.resolve() if args.state else None
+    if state_path is not None:
+        if args.limit is not None:
+            raise ValueError("--state cannot be used with a partial --limit crawl")
+        if (state_path in protected or state_path == output or output in state_path.parents
+                or state_path == assets or assets in state_path.parents):
+            raise ValueError("Keep the private state path separate from source and published files")
+    previous = source_state.load(state_path, fixtures=args.fixtures) if state_path else {}
+    new_state = {}
     result = []
     accepted = []
     context = context_from(assets)
@@ -102,19 +112,38 @@ def crawl(args):
             if args.fixtures is False and urldefrag(str(person))[0] not in {urldefrag(entry.url)[0], resolved}:
                 raise ValueError("The subject WebID must be anchored in the registered source document")
             artifact, record = export_person(graph, person, entry.slug, resolved)
-            accepted.append((entry.slug, artifact, record))
-            result.append({**base, "retrieved_at": stamp, "resolved_source": resolved, "status": "valid"})
         except Exception as exc:
-            detail = readable_error(exc)
-            result.append({**base, "retrieved_at": stamp, "status": "invalid", "reason": detail[:360]})
-            print(f"{entry.slug}: {detail[:360]}", file=sys.stderr)
+            detail = readable_error(exc)[:360]
+            print(f"{entry.slug}: {detail}", file=sys.stderr)
+            row = {**base, "checked_at": stamp, "status": "invalid", "reason": detail}
+            if state_path:
+                old = previous.get(entry.slug)
+                row["status"] = "missing"
+                if old is not None:
+                    artifact, record = source_state.restore(entry.slug, old)
+                    accepted.append((entry.slug, artifact, record))
+                    new_state[entry.slug] = old
+                    row.update(status="stale", last_validated_at=old["last_validated_at"],
+                               resolved_source=record["source"], rdf_sha256=old["rdf_sha256"])
+            result.append(row)
+        else:
+            accepted.append((entry.slug, artifact, record))
+            row = {**base, "checked_at": stamp, "retrieved_at": stamp, "resolved_source": resolved, "status": "valid"}
+            if state_path:
+                item = source_state.snapshot(entry.slug, entry.url, stamp, artifact, record)
+                new_state[entry.slug] = item
+                row.update(last_validated_at=stamp, rdf_sha256=item["rdf_sha256"])
+            result.append(row)
     total = sum(row["status"] == "invalid" for row in result)
-    write_report(report, result, len(accepted), total)
+    write_report(report, result, len(accepted), total, stateful=state_path is not None)
+    if state_path and any(row["status"] in {"stale", "missing"} for row in result) and not any(
+            row["status"] == "valid" for row in result):
+        print("No enabled source validated; last dataset and source state kept.", file=sys.stderr)
+        return 1
     all_rdf = Graph()
     for _, graph, _ in accepted:
         all_rdf += graph
-    lines = sorted(all_rdf.serialize(format="nt").splitlines())
-    nt_payload = ("\n".join(lines) + "\n" if lines else "").encode()
+    nt_payload = source_state.normalized_nt(all_rdf).encode("utf-8")
     intermediate.write_bytes(nt_payload)
     if total:
         return 1
@@ -137,14 +166,14 @@ def crawl(args):
             artifact.serialize(destination=destination / "profile.jsonld", format="json-ld")
         people = [record for _, _, record in accepted]
         provenance = Graph()
-        successful = {r["slug"]: r for r in result if r["status"] == "valid"}
+        successful = {r["slug"]: r for r in result if r["status"] in {"valid", "stale"}}
         for record in people:
             row = successful[record["slug"]]
             subject = URIRef(record["id"].partition("#")[0] + "/profile.ttl")
             provenance.add((subject, RDF.type, PROV.Entity))
             provenance.add((subject, DCTERMS.subject, URIRef(record["id"])))
             provenance.add((subject, PROV.wasDerivedFrom, URIRef(row["resolved_source"])))
-            provenance.add((subject, PROV.generatedAtTime, Literal(datetime.fromisoformat(row["retrieved_at"]))))
+            provenance.add((subject, PROV.generatedAtTime, Literal(datetime.fromisoformat(row.get("last_validated_at") or row["retrieved_at"]))))
         provenance.serialize(destination=staging / "data" / "provenance.ttl", format="turtle")
         write_site(staging, people, args.fixtures, assets)
         write_json(staging / "data" / "people.json", people)
@@ -154,6 +183,8 @@ def crawl(args):
         if output.exists():
             shutil.rmtree(output)
         staging.replace(output)
+    if state_path:
+        source_state.save(state_path, new_state, fixtures=args.fixtures)
     print(f"Built {len(accepted)} profiles in {output}")
     return 0
 
@@ -167,6 +198,7 @@ def main(argv=None):
     run.add_argument("--out", type=Path, default=Path("build"), help="directory for graph, report and static site")
     run.add_argument("--output", type=Path, help="override the static site directory")
     run.add_argument("--report", type=Path, help="override the crawl report path")
+    run.add_argument("--state", type=Path, help="private path to persistent last-good source snapshots")
     run.add_argument("--limit", type=int, help="maximum number of enabled profiles to process")
     run.add_argument("--fixtures", action="store_true", help="offline testing; files relative to registry")
     verify = actions.add_parser("validate", help="validate a local RDF profile")
