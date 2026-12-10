@@ -72,13 +72,16 @@ def crawl(args):
     if args.limit is not None and args.limit < 1:
         raise ValueError("--limit must be positive")
     state_path = args.state.resolve() if args.state else None
+    if args.initialize_state and state_path is None:
+        raise ValueError("--initialize-state requires --state")
     if state_path is not None:
         if args.limit is not None:
             raise ValueError("--state cannot be used with a partial --limit crawl")
         if (state_path in protected or state_path == output or output in state_path.parents
                 or state_path == assets or assets in state_path.parents):
             raise ValueError("Keep the private state path separate from source and published files")
-    previous = source_state.load(state_path, fixtures=args.fixtures) if state_path else {}
+    previous = (source_state.load(state_path, fixtures=args.fixtures, initialize=args.initialize_state)
+                if state_path is not None else {})
     new_state = {}
     result = []
     accepted = []
@@ -199,6 +202,8 @@ def main(argv=None):
     run.add_argument("--output", type=Path, help="override the static site directory")
     run.add_argument("--report", type=Path, help="override the crawl report path")
     run.add_argument("--state", type=Path, help="private path to persistent last-good source snapshots")
+    run.add_argument("--initialize-state", action="store_true",
+                     help="explicitly start a new state file; never replaces an existing one")
     run.add_argument("--limit", type=int, help="maximum number of enabled profiles to process")
     run.add_argument("--fixtures", action="store_true", help="offline testing; files relative to registry")
     verify = actions.add_parser("validate", help="validate a local RDF profile")
