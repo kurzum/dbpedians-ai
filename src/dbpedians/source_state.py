@@ -45,11 +45,17 @@ def restore(slug: str, item: dict) -> tuple[Graph, dict]:
         raise ValueError(f"Unusable saved snapshot for {slug}; preserve the last dataset") from exc
 
 
-def load(path: Path, *, fixtures: bool) -> dict:
-    if not path.exists():
-        return {}
+def load(path: Path, *, fixtures: bool, initialize: bool = False) -> dict:
     try:
-        state = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        if initialize:
+            return {}
+        raise ValueError("Expected source state is missing; restore it before crawling") from exc
+    if initialize:
+        raise ValueError("Source state already exists; omit --initialize-state")
+    try:
+        state = json.loads(raw)
         if (state["version"] != STATE_VERSION or state["fixtures"] is not fixtures
                 or not isinstance(state["profiles"], dict)):
             raise ValueError("unsupported state version")

@@ -24,10 +24,10 @@ def workspace(tmp_path):
     build = tmp_path / "build"
     state = tmp_path / "private" / "sources.json"
 
-    def crawl():
+    def crawl(*flags, out=build):
         return subprocess.run(
             [sys.executable, "-m", "dbpedians", "crawl", "--fixtures",
-             "--registry", str(registry), "--out", str(build), "--state", str(state)],
+             "--registry", str(registry), "--out", str(out), "--state", str(state), *flags],
             cwd=ROOT, capture_output=True, text=True,
         )
 
@@ -51,7 +51,7 @@ def baseline(build, path):
 
 def test_a_changes_b_fails_then_recovers(workspace):
     fixtures, _, build, state, crawl = workspace
-    first = crawl()
+    first = crawl("--initialize-state")
     assert first.returncode == 0, first.stderr
     old = records(build)
     previous = baseline(build, state.parent / "release.json")
@@ -85,7 +85,7 @@ def test_a_changes_b_fails_then_recovers(workspace):
 def test_first_partial_is_missing_not_removed_and_all_failed_preserves_build(workspace):
     fixtures, _, build, state, crawl = workspace
     (fixtures / "lin.ttl").unlink()
-    assert crawl().returncode == 0
+    assert crawl("--initialize-state").returncode == 0
     assert records(build)["lin-demo"]["status"] == "missing"
     assert decision(build, 0)["missing_count"] == 1
     assert decision(build, 0)["decision"] == "first-snapshot"
@@ -103,7 +103,7 @@ def test_first_partial_is_missing_not_removed_and_all_failed_preserves_build(wor
 
 def test_deliberate_registry_removal_drops_cached_graph(workspace):
     _, registry, build, state, crawl = workspace
-    assert crawl().returncode == 0
+    assert crawl("--initialize-state").returncode == 0
     previous = baseline(build, state.parent / "release.json")
     registry.write_text("\n".join(registry.read_text().splitlines()[:2]) + "\n")
     assert crawl().returncode == 0
@@ -114,7 +114,7 @@ def test_deliberate_registry_removal_drops_cached_graph(workspace):
 
 def test_corrupt_snapshot_will_not_be_silently_discarded(workspace):
     fixtures, _, build, state, crawl = workspace
-    assert crawl().returncode == 0
+    assert crawl("--initialize-state").returncode == 0
     persisted = json.loads(state.read_text())
     persisted["profiles"]["lin-demo"]["rdf_nt"] += "# corrupt\n"
     state.write_text(json.dumps(persisted))
@@ -124,3 +124,94 @@ def test_corrupt_snapshot_will_not_be_silently_discarded(workspace):
     assert result.returncode == 1
     assert "Unusable saved snapshot for lin-demo" in result.stderr
     assert (build / "profiles.nt").read_bytes() == before
+
+
+def test_missing_checkpoint_blocks_fresh_runner_until_restored(workspace, tmp_path):
+    fixtures, _, build, state, crawl = workspace
+    assert crawl("--initialize-state").returncode == 0
+    before = state.read_bytes()
+    previous = baseline(build, state.parent / "release.json")
+    original_graph = (build / "profiles.nt").read_bytes()
+    accidental_reset = crawl("--initialize-state")
+    assert accidental_reset.returncode == 1
+    assert "already exists" in accidental_reset.stderr
+    assert state.read_bytes() == before
+
+    (fixtures / "lin.ttl").unlink()
+    ada = fixtures / "ada.jsonld"
+    ada.write_text(ada.read_text().replace("Builds developer tools", "Builds open developer tools"))
+    state.unlink()
+    new_build = tmp_path / "fresh-runner"
+    failed = crawl(out=new_build)
+    assert failed.returncode == 1
+    assert "Expected source state is missing" in failed.stderr
+    assert not state.exists()
+    assert not new_build.exists()
+    assert (build / "profiles.nt").read_bytes() == original_graph
+    assert decision(new_build, failed.returncode, previous)["decision"] == "failed-crawl"
+
+    state.write_bytes(before)
+    assert crawl(out=new_build).returncode == 0
+    assert records(new_build)["lin-demo"]["status"] == "stale"
+    assert (URIRef(canonical("lin-demo")), FOAF.name, Literal("Lin Demo")) in graph(new_build)
+    assert decision(new_build, 0, previous)["decision"] == "changed"
+
+
+def test_unchanged_graph_still_refreshes_checkpoint(workspace):
+    _, _, build, state, crawl = workspace
+    assert crawl("--initialize-state").returncode == 0
+    previous = baseline(build, state.parent / "release.json")
+    first = json.loads(state.read_bytes())["profiles"]["ada-demo"]
+    assert crawl().returncode == 0
+    refreshed = json.loads(state.read_bytes())["profiles"]["ada-demo"]
+    assert refreshed["last_validated_at"] > first["last_validated_at"]
+    assert refreshed["rdf_sha256"] == first["rdf_sha256"]
+    assert decision(build, 0, previous)["decision"] == "unchanged"
+
+
+def test_checkpoint_survives_fresh_git_workspaces(workspace, tmp_path):
+    fixtures, _, build, state, crawl = workspace
+    remote = tmp_path / "private.git"
+
+    def git(*args):
+        return subprocess.check_output(["git", *map(str, args)], text=True).strip()
+
+    def checkpoint(reader, *args, dest=remote):
+        return subprocess.run(
+            [sys.executable, "-m", "dbpedians.checkpoint", "--remote", str(dest), *map(str, args)],
+            cwd=reader, text=True, capture_output=True,
+        )
+
+    git("init", "--bare", "--object-format=sha256", remote)
+    first_runner, second_runner = tmp_path / "runner-1", tmp_path / "runner-2"
+    for runner in (first_runner, second_runner):
+        git("init", "--object-format=sha256", runner)
+        git("-C", runner, "config", "user.name", "Fixture Runner")
+        git("-C", runner, "config", "user.email", "fixture@example.test")
+
+    assert checkpoint(first_runner, "restore", state).returncode == 1
+    assert checkpoint(first_runner, "restore", state, "--initialize").stdout.strip() == "uninitialized"
+    assert crawl("--initialize-state").returncode == 0
+    before = state.read_bytes()
+    first = checkpoint(first_runner, "advance", state, "--expect", "uninitialized", "--fixtures")
+    assert first.returncode == 0, first.stderr
+    old_tip = first.stdout.strip()
+    assert len(old_tip) == 64
+    state.unlink()
+    assert checkpoint(second_runner, "restore", state, "--initialize").returncode == 1
+    assert checkpoint(second_runner, "restore", state).stdout.strip() == old_tip
+    assert state.read_bytes() == before
+
+    prior = baseline(build, state.parent / "release.json")
+    assert crawl(out=tmp_path / "second-build").returncode == 0
+    assert decision(tmp_path / "second-build", 0, prior)["decision"] == "unchanged"
+    assert state.read_bytes() != before
+    second = checkpoint(second_runner, "advance", state, "--expect", old_tip, "--fixtures")
+    assert second.returncode == 0, second.stderr
+    new_tip = second.stdout.strip()
+    ref = "refs/heads/dbpedians-source-state"
+    assert new_tip != old_tip
+    assert git("--git-dir", remote, "rev-parse", f"{ref}^") == old_tip
+    late_writer = checkpoint(first_runner, "advance", state, "--expect", old_tip, "--fixtures")
+    assert late_writer.returncode == 1
+    assert git("--git-dir", remote, "rev-parse", ref) == new_tip
