@@ -41,7 +41,13 @@ Use `--source https://your-host/path/profile.jsonld` if a local profile uses rel
 | `build/site/data/` | Directory JSON, Turtle/JSON-LD and N-Triples dumps, separate source/retrieval provenance |
 | `build/site/id/{slug}/` | Profile HTML, Turtle and JSON-LD |
 
-Any enabled profile failure gives a nonzero exit; reports and accepted triples are still written, but the prior static site is left untouched. With `--limit`, the static output is a preview and may omit profiles. Do not publish private diagnostics. Direct email predicates and the contact-permission flag are not exported. Do not include personal or confidential data in public display fields.
+By default, an enabled profile failure gives a nonzero exit; reports and accepted triples are still written, but the prior static site is left untouched. For out-of-process crawls with durable state, opt in:
+
+```bash
+python -m dbpedians crawl --out build --state build/private/source-state.json
+```
+
+With the same state file on each full crawl, a failed source uses its last validated projection and is reported as **stale**. A never-validated source is **missing**; the rest of the valid graph can still be exported. A registry removal or disable is intentional and removes that source. If all enabled downloads fail, the current status report is written but the previous graph and state are kept. Do not mix `--state` with `--limit`, publish the state file or private diagnostics, or share a state file between environments/registries. Keep a single writer per state file. Persisting and restoring that private state across hosted jobs is a separate deployment task. ETag support is not part of this slice. With `--limit`, the static output is a preview and may omit profiles. Do not publish private diagnostics. Direct email predicates and the contact-permission flag are not exported. Do not include personal or confidential data in public display fields.
 
 Static directories can be served under a project subpath with no database. Publishing stable DBpIDs on `dbpedians.dbpedia.org` requires configuring the domain and HTTPS; the directory path uses the conventional trailing slash, with `#me` on the person. The static build does not implement HTTP content negotiation; follow the explicit Turtle and JSON-LD links. See `docs/query/contributors.rq` for an offline SPARQL example against the exported graph. There is no hosted SPARQL endpoint. To check a generated graph with the bundled SHACL shape, install `.[shacl]` and run:
 
