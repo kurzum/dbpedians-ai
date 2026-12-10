@@ -28,3 +28,25 @@ dbpedians:candidateLinks
     rdfs:comment "Links supplied by a profile author as unclassified external links related to the person. These links are candidates for later classification by DBpedians crawlers and validators. No strong identity semantics should be inferred directly from this property. Cleanup is documented in the README"@en ;
     rdfs:domain dbo:Person ;
     rdfs:range rdfs:Resource .
+
+dbpedians:DBpID
+    a owl:Class ;
+    rdfs:label "DBpID"@en ;
+    rdfs:subClassOf foaf:Person ;
+    skos:definition "A DBpedia community person identified by a canonical URI derived from a DBpedia account username."@en ;
+    rdfs:isDefinedBy <> .
+
+dbpedians:dbpediaCanUseMyEmailToContactMe
+    a owl:DatatypeProperty ;
+    rdfs:label "DBpedia may contact me by email"@en ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "An opt-in in the source profile, not permission to republish the email address."@en ;
+    rdfs:isDefinedBy <> .
+
+dbpedians:organization a rdf:Property ; rdfs:label "organization"@en ; rdfs:isDefinedBy <> .
+dbpedians:expertise a rdf:Property ; rdfs:label "expertise"@en ; rdfs:isDefinedBy <> .
+dbpedians:project a rdf:Property ; rdfs:label "project"@en ; rdfs:isDefinedBy <> .
+dbpedians:contribution a rdf:Property ; rdfs:label "contribution"@en ; rdfs:isDefinedBy <> .
+dbpedians:country a rdf:Property ; rdfs:label "country"@en ; rdfs:isDefinedBy <> .
+dbpedians:chapter a rdf:Property ; rdfs:label "chapter"@en ; rdfs:isDefinedBy <> .
+dbpedians:role a rdf:Property ; rdfs:label "role"@en ; rdfs:isDefinedBy <> .

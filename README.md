@@ -1,4 +1,63 @@
-# DBpedians
+# DBpedians AI
+
+An experimental directory and knowledge graph built from community-hosted FOAF / WebID profiles. The original profiles remain the source of truth; this repository builds a separate public projection. GitHub Actions, GitHub Pages deployment, DNS, Keycloak login and Databus publication are not enabled by this implementation.
+
+## Run locally
+
+Requires Python 3.12 or newer:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+python -m pytest
+python -m dbpedians crawl --registry profiles.tsv --out build --limit 10
+python -m http.server 8000 --bind 127.0.0.1 --directory build/site
+```
+
+Open <http://127.0.0.1:8000/>. The crawler makes read-only HTTP requests to enabled profile URLs in the reviewed registry. Registration itself is a pull request, not proof of Keycloak ownership.
+
+For a reproducible offline preview with three fictional profiles:
+
+```bash
+python -m dbpedians crawl --fixtures --registry docs/examples/profiles.tsv --out build/demo
+python -m http.server 8000 --bind 127.0.0.1 --directory build/demo/site
+```
+
+Validate one RDF document before submitting it:
+
+```bash
+python -m dbpedians validate ada-demo docs/examples/ada.jsonld
+python -m dbpedians validate ada-demo tests/invalid.ttl  # exits 1
+```
+
+Use `--source https://your-host/path/profile.jsonld` if a local profile uses relative identifiers. The crawler accepts JSON-LD, Turtle, RDF/XML and N-Triples. JSON-LD may use the bundled DBpedians context at its canonical or original GitHub Pages URL; other contexts must be embedded. HTTP fetches are bounded, never send credentials, and allow only public destinations.
+
+| Artifact | Contents |
+| --- | --- |
+| `build/profiles.nt` | Allowlisted normalized triples from accepted inputs |
+| `build/crawl-report.json`, `build/summary.md` | Private crawl diagnostics |
+| `build/site/` | Searchable directory, filters, individual pages and join guide with a JSON-LD template generator |
+| `build/site/data/` | Directory JSON, Turtle/JSON-LD and N-Triples dumps, separate source/retrieval provenance |
+| `build/site/id/{slug}/` | Profile HTML, Turtle and JSON-LD |
+
+Any enabled profile failure gives a nonzero exit; reports and accepted triples are still written, but the prior static site is left untouched. With `--limit`, the static output is a preview and may omit profiles. Do not publish private diagnostics. Direct email predicates and the contact-permission flag are not exported. Do not include personal or confidential data in public display fields.
+
+Static directories can be served under a project subpath with no database. Publishing stable DBpIDs on `dbpedians.dbpedia.org` requires configuring the domain and HTTPS; the directory path uses the conventional trailing slash, with `#me` on the person. The static build does not implement HTTP content negotiation; follow the explicit Turtle and JSON-LD links. See `docs/query/contributors.rq` for an offline SPARQL example against the exported graph. There is no hosted SPARQL endpoint. To check a generated graph with the bundled SHACL shape, install `.[shacl]` and run:
+
+```bash
+pyshacl -s docs/shapes/directory.ttl build/site/data/profiles.ttl
+```
+
+Per-username validation still happens before graph generation; the SHACL shape checks the published projection.
+
+## What to build next
+
+- Confirm the registration and publication policy and which real people or organizations to include.
+- Add a maintainer-approved CI/Pages workflow when requested. The first implementation in `input/codex-task-1.md` explicitly leaves GitHub Actions, releases and Databus publishing out.
+- Extend SHACL coverage and add richer structured projects, chapters, and organizations; map only explicitly public organizational locations. Add external enrichment and self-service Keycloak registration after agreeing evidence and ownership policies.
+
+## Original profile design and linking conventions
 
 In development at https://kurzum.github.io/dbpedians/ later moved to https://dbpedians.dbpedia.org
 
@@ -18,12 +77,6 @@ Normally, this is the login of your keycloak. This should also be the username o
 ``` 
 4. Add your URL to the list for crawling   
 
-## Guidelines for FOAF profile
-1. Json-LD, Turtle
-2. required triples
-3. parsing
-4. links 
-5. limits 
 
 ## TODO
 * dbpedians.dbpedia.org.  CNAME  dbpedia.github.io.
@@ -45,7 +98,6 @@ Use `owl:sameAs` to link the local Foaf/WebID to the canonical DBpedia ID (DBpID
 There should be exactly 1 `owl:sameAs` to your DBpID and the DBpID must be consistent with your DBpedia keycloak account user name. 
 
 ```json
-# JSON-LD
 "owl:sameAs": [
   "https://dbpedians.dbpedia.org/id/kurzum#me"
 ]
@@ -59,7 +111,7 @@ There should be exactly 1 `owl:sameAs` to your DBpID and the DBpID must be consi
 ```
 
 ### Candidate links
-DBpedians profiles are meant to be easy to write by hand. When linking RDF, the main two difficulties, we identified during our test runs, are: 1. Deciding on the correct linking property, 2. getting the target URL right. Therefore we diecided to implement a more convenient system, that will correct URIs and decide on the correct linking property. So contributors do not need to decide whether every external URL is an `owl:sameAs`, a `foaf:account`, a `schema:sameAs`, a `foaf:homepage`, or an `rdfs:seeAlso` link, but can put them under "candidateLink" and the gitAction improves and validates this on acquisition.
+DBpedians profiles are meant to be easy to write by hand. When linking RDF, the main two difficulties, we identified during our test runs, are: 1. Deciding on the correct linking property, 2. getting the target URL right. Therefore we diecided to implement a more convenient system, that will correct URIs and decide on the correct linking property. So contributors do not need to decide whether every external URL is an `owl:sameAs`, a `foaf:account`, a `schema:sameAs`, a `foaf:homepage`, or an `rdfs:seeAlso` link, but can put them under "candidateLink" and the crawler can label known link types on acquisition.
 
 Put other profile, account, authority, and identity URLs into `dbpedians:candidateLinks`:
 
@@ -86,6 +138,6 @@ During crawling and validation, DBpedians KG crawler will inspect candidate link
 | Personal homepage                                                           | `foaf:homepage`     |
 | Related page, project page, publication page, or contextual resource        | `rdfs:seeAlso`      |
 
-The normalized graph is generated by the DBpedians KG crawler git action. The original user-authored profile remains simple and easy to maintain.
+The local CLI generates the normalized graph. It retains candidate links and labels their apparent type without automatically asserting equivalence. The original user-authored profile remains simple and easy to maintain.
 
 

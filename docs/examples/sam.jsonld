@@ -1,0 +1,11 @@
+{
+  "@context": "https://dbpedians.dbpedia.org/context.json",
+  "@id": "https://example.test/sam.jsonld#me",
+  "@type": "Person",
+  "name": "Sam Demo",
+  "owl:sameAs": "https://dbpedians.dbpedia.org/id/sam-demo#me",
+  "schema:description": "Makes datasets easier to discover and reuse.",
+  "dbpedians:project": "Databus",
+  "dbpedians:expertise": "Data catalogs",
+  "dbpedians:country": "Netherlands"
+}
