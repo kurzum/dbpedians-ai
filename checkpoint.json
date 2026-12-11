@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "fixtures": true,
+  "profiles": [
+    "ada-demo",
+    "lin-demo"
+  ]
+}

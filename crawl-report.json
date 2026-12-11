@@ -1,0 +1,32 @@
+{
+  "profiles": [
+    {
+      "slug": "ada-demo",
+      "source": "./ada.jsonld",
+      "checked_at": "2026-12-11T08:57:35.625475+00:00",
+      "retrieved_at": "2026-12-11T08:57:35.625475+00:00",
+      "resolved_source": "https://example.test/ada.jsonld",
+      "status": "valid",
+      "last_validated_at": "2026-12-11T08:57:35.625475+00:00",
+      "rdf_sha256": "48005702af9630a8134cc42f41df906ab2edbc69ef8552c9356eb49cffd7bd49"
+    },
+    {
+      "slug": "lin-demo",
+      "source": "./lin.ttl",
+      "checked_at": "2026-12-11T08:57:35.643456+00:00",
+      "retrieved_at": "2026-12-11T08:57:35.643456+00:00",
+      "resolved_source": "https://example.test/lin.ttl",
+      "status": "valid",
+      "last_validated_at": "2026-12-11T08:57:35.643456+00:00",
+      "rdf_sha256": "4382a0057b3bdcac16fb4aea1715b4e1c9234163d7c09f0a81f6881a3cf4f88e"
+    }
+  ],
+  "accepted": 2,
+  "invalid": 0,
+  "stateful": true,
+  "counts": {
+    "valid": 2,
+    "stale": 0,
+    "missing": 0
+  }
+}
