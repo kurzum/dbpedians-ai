@@ -193,25 +193,75 @@ def test_checkpoint_survives_fresh_git_workspaces(workspace, tmp_path):
     assert checkpoint(first_runner, "restore", state, "--initialize").stdout.strip() == "uninitialized"
     assert crawl("--initialize-state").returncode == 0
     before = state.read_bytes()
-    first = checkpoint(first_runner, "advance", state, "--expect", "uninitialized", "--fixtures")
+    first = checkpoint(first_runner, "advance", state, "--expect", "uninitialized", "--report", build / "crawl-report.json", "--fixtures")
     assert first.returncode == 0, first.stderr
     old_tip = first.stdout.strip()
     assert len(old_tip) == 64
     state.unlink()
     assert checkpoint(second_runner, "restore", state, "--initialize").returncode == 1
     assert checkpoint(second_runner, "restore", state).stdout.strip() == old_tip
-    assert state.read_bytes() == before
+    assert json.loads(state.read_bytes()) == json.loads(before)
+    assert git("--git-dir", remote, "ls-tree", "-r", "--name-only", old_tip).splitlines() == [
+        "checkpoint.json", "crawl-report.json", "sources/ada-demo/last-good.nt",
+        "sources/ada-demo/meta.json", "sources/lin-demo/last-good.nt", "sources/lin-demo/meta.json"]
 
     prior = baseline(build, state.parent / "release.json")
     assert crawl(out=tmp_path / "second-build").returncode == 0
     assert decision(tmp_path / "second-build", 0, prior)["decision"] == "unchanged"
     assert state.read_bytes() != before
-    second = checkpoint(second_runner, "advance", state, "--expect", old_tip, "--fixtures")
+    second = checkpoint(second_runner, "advance", state, "--expect", old_tip, "--report", tmp_path / "second-build" / "crawl-report.json", "--fixtures")
     assert second.returncode == 0, second.stderr
     new_tip = second.stdout.strip()
     ref = "refs/heads/dbpedians-source-state"
     assert new_tip != old_tip
     assert git("--git-dir", remote, "rev-parse", f"{ref}^") == old_tip
-    late_writer = checkpoint(first_runner, "advance", state, "--expect", old_tip, "--fixtures")
+    late_writer = checkpoint(first_runner, "advance", state, "--expect", old_tip, "--report", tmp_path / "second-build" / "crawl-report.json", "--fixtures")
     assert late_writer.returncode == 1
     assert git("--git-dir", remote, "rev-parse", ref) == new_tip
+
+
+def test_fixture_branch_keeps_stale_rdf_and_report_together(workspace, tmp_path, monkeypatch):
+    from dbpedians import checkpoint
+
+    fixtures, _, build, state, crawl = workspace
+    remote = tmp_path / "private.git"
+    workstation = tmp_path / "writer"
+    subprocess.run(["git", "init", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "init", str(workstation)], check=True)
+    monkeypatch.chdir(workstation)
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "Fixture")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "fixture@example.test")
+    monkeypatch.setenv("GIT_COMMITTER_NAME", "Fixture")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "fixture@example.test")
+    remote = str(remote)
+    report = build / "crawl-report.json"
+
+    assert checkpoint.restore(remote, state, initialize=True, fixture_run="123") == "uninitialized"
+    assert crawl("--initialize-state").returncode == 0
+    with pytest.raises(ValueError, match="only"):
+        checkpoint.advance(remote, state, "uninitialized", report=report, fixture_run="123")
+    first = checkpoint.advance(remote, state, "uninitialized", report=report, fixtures=True, fixture_run="123")
+    assert checkpoint.tip(remote) is None
+    with pytest.raises(ValueError, match="missing"):
+        checkpoint.restore(remote, tmp_path / "missing.json", fixture_run="124")
+
+    (fixtures / "lin.ttl").unlink()
+    assert crawl().returncode == 0
+    incompatible = tmp_path / "wrong-report.json"
+    d = json.loads(report.read_bytes())
+    d["profiles"][1]["rdf_sha256"] = "0" * 64
+    incompatible.write_text(json.dumps(d))
+    with pytest.raises(ValueError, match="report does not match"):
+        checkpoint.advance(remote, state, first, report=incompatible, fixtures=True, fixture_run="123")
+    assert checkpoint.tip(remote, checkpoint.state_ref("123")) == first
+
+    second = checkpoint.advance(remote, state, first, report=report, fixtures=True, fixture_run="123")
+    assert second != first
+    assert checkpoint.git("show", f"{second}:sources/lin-demo/last-good.nt") == checkpoint.git(
+        "show", f"{first}:sources/lin-demo/last-good.nt")
+    diagnostics = json.loads(checkpoint.git("show", f"{second}:crawl-report.json"))
+    assert diagnostics["profiles"][1]["status"] == "stale"
+    assert diagnostics["profiles"][1]["reason"]
+    restored = tmp_path / "restored.json"
+    assert checkpoint.restore(remote, restored, fixture_run="123") == second
+    assert json.loads(restored.read_bytes()) == json.loads(state.read_bytes())
