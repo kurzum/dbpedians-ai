@@ -1,6 +1,6 @@
 # DBpedians AI
 
-An experimental directory and knowledge graph built from community-hosted FOAF / WebID profiles. The original profiles remain the source of truth; this repository builds a separate public projection. GitHub Actions, GitHub Pages deployment, DNS, Keycloak login and Databus publication are not enabled by this implementation.
+An experimental directory and knowledge graph built from community-hosted FOAF / WebID profiles. The original profiles remain the source of truth; this repository builds a separate public projection. GitHub Actions validates crawls and can publish a reviewed, one-off dataset release in this private repository. Hourly crawling, GitHub Pages deployment, DNS, Keycloak login and Databus publication are not enabled.
 
 ## Run locally
 
@@ -49,7 +49,7 @@ python -m dbpedians crawl --out build --state build/private/source-state.json --
 
 Use `--initialize-state` only for the first crawl. Later runs must restore the state file and omit that flag; the crawl stops before fetching if expected state is missing, and initialization refuses to replace an existing file.
 
-With the same state file on each full crawl, a failed source uses its last validated projection and is reported as **stale**. A never-validated source is **missing**; the rest of the valid graph can still be exported. A registry removal or disable is intentional and removes that source. If all enabled downloads fail, the current status report is written but the previous graph and state are kept. Do not mix `--state` with `--limit`, publish the state file or private diagnostics, or share a state file between environments/registries. Keep a single writer per state file. The Git checkpoint stores `sources/<slug>/last-good.nt` and `sources/<slug>/meta.json` alongside `crawl-report.json` and a small versioned index. The crawler's local JSON is a working copy, not a second store. The writer commits the report and snapshots together and advances the ref only from the revision restored. Keep the remote private: current and historical snapshots are readable by repository collaborators. A main-branch change to the rehearsal starts a fixture-only write on an isolated `dbpedians-fixture-state/<run-id>` branch; a separate read-only Actions run restores that commit and checks outages and replay. No workflow writes live state or publishes a release. Run `python -m dbpedians.checkpoint --help` for the transport commands. ETag support is not part of this slice. With `--limit`, the static output is a preview and may omit profiles. Do not publish private diagnostics. Direct email predicates and the contact-permission flag are not exported. Do not include personal or confidential data in public display fields.
+With the same state file on each full crawl, a failed source uses its last validated projection and is reported as **stale**. A never-validated source is **missing**; the rest of the valid graph can still be exported. A registry removal or disable is intentional and removes that source. If all enabled downloads fail, the current status report is written but the previous graph and state are kept. Do not mix `--state` with `--limit`, publish the state file or private diagnostics, or share a state file between environments/registries. Keep a single writer per state file. The Git checkpoint stores `sources/<slug>/last-good.nt` and `sources/<slug>/meta.json` alongside `crawl-report.json` and a small versioned index. The crawler's local JSON is a working copy, not a second store. The writer commits the report and snapshots together and advances the ref only from the revision restored. Keep the remote private: current and historical snapshots are readable by repository collaborators. A main-branch change to the rehearsal starts a fixture-only write on an isolated `dbpedians-fixture-state/<run-id>` branch; a separate read-only Actions run restores that commit and checks outages and replay. No workflow writes live state yet. The live branch `dbpedians-source-state` will hold the private crawl log and the last validated snapshot per source; fixture branches are not live state. Run `python -m dbpedians.checkpoint --help` for the transport commands. ETag support is not part of this slice. With `--limit`, the static output is a preview and may omit profiles. Do not publish private diagnostics. Direct email predicates and the contact-permission flag are not exported. Do not include personal or confidential data in public display fields.
 
 Static directories can be served under a project subpath with no database. Publishing stable DBpIDs on `dbpedians.dbpedia.org` requires configuring the domain and HTTPS; the directory path uses the conventional trailing slash, with `#me` on the person. The static build does not implement HTTP content negotiation; follow the explicit Turtle and JSON-LD links. See `docs/query/contributors.rq` for an offline SPARQL example against the exported graph. There is no hosted SPARQL endpoint. To check a generated graph with the bundled SHACL shape, install `.[shacl]` and run:
 
@@ -150,12 +150,14 @@ The local CLI generates the normalized graph. It retains candidate links and lab
 
 
 
-### Versioned prototype datasets
+### dbpedians-kg releases
 
-DBpedians releases the data, not the software. The data-version tag
-(`dbpedians-data-YYYY-MM-DD`) points to the exact commit that generated the
-snapshot. The release notes link that commit and `dataset-manifest.json` records
-the version, software hash, UTC retrieval time, source coverage and checksums.
+The release title is `dbpedians-kg <version>`; the version is the UTC crawl
+timestamp to the second (`YYYY-MM-DDTHHMMSSZ`). The tag
+`dbpedians-kg-<version>` points to the exact commit that produced the data.
+The release links that commit. `dataset-manifest.json` records the version,
+software commit, checksums and each included source's slug, registered URL,
+retrieval timestamp, status and RDF checksum.
 `profiles.nt.gz` and `profiles-by-source.zip` contain the same normalized graph;
 the ZIP groups it into one folder per source and includes `coverage.json`.
 Raw crawl diagnostics and source state are not shipped.

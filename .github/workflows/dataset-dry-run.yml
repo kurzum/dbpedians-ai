@@ -51,9 +51,10 @@ jobs:
           tag="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/releases?per_page=100" |
             jq -r '[.[][] | select(
               (.draft | not) and (.prerelease | not) and
-              (.tag_name | startswith("dbpedians-data-")) and
+              (.tag_name | startswith("dbpedians-kg-")) and
               any(.assets[]; .name == "dataset-manifest.json" and .state == "uploaded") and
-              any(.assets[]; .name == "profiles.nt.gz" and .state == "uploaded")
+              any(.assets[]; .name == "profiles.nt.gz" and .state == "uploaded") and
+              any(.assets[]; .name == "profiles-by-source.zip" and .state == "uploaded")
             )] | sort_by(.published_at) | last | .tag_name // empty')"
           if [[ -n "$tag" ]]; then
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" \

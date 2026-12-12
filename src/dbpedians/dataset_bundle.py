@@ -4,7 +4,7 @@ import gzip
 import hashlib
 import json
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
@@ -12,12 +12,13 @@ from rdflib import Graph, URIRef
 from rdflib.namespace import FOAF, RDF
 
 from . import source_state
-from .registry import canonical
+from .registry import canonical, web_url
 
 AGGREGATE = "profiles.nt.gz"
 SOURCES = "profiles-by-source.zip"
 MANIFEST = "dataset-manifest.json"
-TAG_PREFIX = "dbpedians-data-"
+DATASET = "dbpedians-kg"
+TAG_PREFIX = DATASET + "-"
 
 
 def digest(data):
@@ -34,7 +35,8 @@ def require(condition, reason):
 
 
 def validate_version(version, commit):
-    require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.[1-9][0-9]*)?", version), "Invalid dataset version")
+    require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z", version), "Invalid dataset version")
+    datetime.strptime(version, "%Y-%m-%dT%H%M%SZ")
     require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit), "Expected a full software commit hash")
 
 
@@ -44,8 +46,7 @@ def timestamp(value):
     return parsed
 
 
-def make_bundle(build, state, out, version, commit, *, fixtures=False):
-    validate_version(version, commit)
+def make_bundle(build, state, out, commit, *, fixtures=False):
     report = json.loads((build / "crawl-report.json").read_bytes())
     profiles = source_state.load(state, fixtures=fixtures)
     # The first snapshot has no fallback. Do not initialize a published
@@ -56,6 +57,9 @@ def make_bundle(build, state, out, version, commit, *, fixtures=False):
     require(bool(rows) and len(rows) == report["accepted"] == len(profiles)
             and {r["slug"] for r in rows} == profiles.keys(), "Profile count does not match last-good state")
 
+    retrieved = max(timestamp(r["retrieved_at"]) for r in rows).astimezone(UTC)
+    version = retrieved.strftime("%Y-%m-%dT%H%M%SZ")
+    validate_version(version, commit)
     aggregate = (build / "profiles.nt").read_bytes()
     out.mkdir(parents=True, exist_ok=False)
     (out / AGGREGATE).write_bytes(gzip.compress(aggregate, mtime=0))
@@ -72,31 +76,34 @@ def make_bundle(build, state, out, version, commit, *, fixtures=False):
             saved = profiles[slug]
             source_state.restore(slug, saved)
             require(saved["last_validated_at"] == row["retrieved_at"]
-                    and saved["rdf_sha256"] == row["rdf_sha256"], "Report and snapshot disagree")
+                    and saved["rdf_sha256"] == row["rdf_sha256"]
+                    and saved["registry_source"] == row["source"], "Report and snapshot disagree")
             payload = saved["rdf_nt"].encode()
-            coverage.append({"slug": slug, "status": "fresh", "rdf_sha256": digest(payload)})
+            coverage.append({"slug": slug, "status": "fresh", "source_url": row["source"],
+                             "retrieved_at": row["retrieved_at"], "rdf_sha256": digest(payload)})
             add(f"{slug}/profile.nt", payload)
         add("coverage.json", json_bytes({"profiles": coverage}))
     manifest = {
-        "schema_version": 1, "data_version": version, "software_commit": commit,
-        "tag": TAG_PREFIX + version, "retrieved_at": max(
-            (timestamp(r["retrieved_at"]) for r in rows)).isoformat(),
+        "schema_version": 1, "dataset": DATASET, "data_version": version, "software_commit": commit,
+        "tag": TAG_PREFIX + version, "retrieved_at": retrieved.isoformat(), "sources": coverage,
         "profile_count": len(rows), "dataset_sha256": digest(aggregate),
         "coverage": {"fresh": len(rows), "stale": 0, "missing": 0},
         "assets": {name: {"sha256": digest((out / name).read_bytes()), "bytes": (out / name).stat().st_size}
                    for name in (AGGREGATE, SOURCES)},
     }
     (out / MANIFEST).write_bytes(json_bytes(manifest))
-    verify_bundle(out, version, commit)
+    return verify_bundle(out, version, commit, fixtures=fixtures)
 
 
-def verify_bundle(directory, version, commit):
+def verify_bundle(directory, version, commit, *, fixtures=False):
     validate_version(version, commit)
     manifest = json.loads((directory / MANIFEST).read_bytes())
-    require(manifest["schema_version"] == 1 and manifest["data_version"] == version
+    require(manifest["schema_version"] == 1 and manifest["dataset"] == DATASET
+            and manifest["data_version"] == version
             and manifest["software_commit"] == commit and manifest["tag"] == TAG_PREFIX + version,
             "Manifest does not identify this dataset version and exact software revision")
-    timestamp(manifest["retrieved_at"])
+    retrieved = timestamp(manifest["retrieved_at"]).astimezone(UTC)
+    require(retrieved.strftime("%Y-%m-%dT%H%M%SZ") == version, "Version does not match the crawl timestamp")
     require(set(manifest["assets"]) == {AGGREGATE, SOURCES}, "Unexpected asset set")
     for name in (AGGREGATE, SOURCES):
         payload = (directory / name).read_bytes()
@@ -110,12 +117,15 @@ def verify_bundle(directory, version, commit):
     reassembled = Graph()
     with ZipFile(directory / SOURCES) as archive:
         coverage = json.loads(archive.read("coverage.json"))["profiles"]
+        require(manifest["sources"] == coverage, "Manifest source list does not match ZIP coverage")
         expected_names = {"coverage.json"}
         slugs = set()
         for row in coverage:
             slug = row["slug"]
             identity = URIRef(canonical(slug))
-            require(set(row) == {"slug", "status", "rdf_sha256"} and row["status"] == "fresh" and slug not in slugs,
+            require(set(row) == {"slug", "status", "source_url", "retrieved_at", "rdf_sha256"}
+                    and row["status"] == "fresh" and slug not in slugs
+                    and (bool(row["source_url"]) if fixtures else web_url(row["source_url"])),
                     "Unexpected, duplicate or incomplete coverage in first snapshot")
             slugs.add(slug)
             name = f"{slug}/profile.nt"
@@ -128,6 +138,8 @@ def verify_bundle(directory, version, commit):
             reassembled += source
         require(set(archive.namelist()) == expected_names and len(archive.namelist()) == len(expected_names),
                 "Unexpected or duplicated ZIP members")
+    require(bool(coverage) and max(timestamp(row["retrieved_at"]) for row in coverage) == retrieved,
+            "Source retrieval times do not match the manifest")
     count = len(slugs)
     require(manifest["profile_count"] == count and manifest["coverage"] == {"fresh": count, "stale": 0, "missing": 0},
             "Profile coverage does not match manifest")
@@ -138,18 +150,21 @@ def verify_bundle(directory, version, commit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", required=True)
+    parser.add_argument("--version", help="Expected version when verifying downloads")
     parser.add_argument("--commit", required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--build", type=Path)
     parser.add_argument("--state", type=Path)
     args = parser.parse_args()
     if args.build:
-        if not args.state:
-            parser.error("--build requires --state")
-        make_bundle(args.build, args.state, args.bundle, args.version, args.commit)
+        if not args.state or args.version:
+            parser.error("--build requires --state and derives the version from the crawl")
+        manifest = make_bundle(args.build, args.state, args.bundle, args.commit)
     else:
-        print(json.dumps(verify_bundle(args.bundle, args.version, args.commit), sort_keys=True))
+        if not args.version:
+            parser.error("--version is required to verify downloads")
+        manifest = verify_bundle(args.bundle, args.version, args.commit)
+    print(json.dumps(manifest, sort_keys=True))
 
 
 if __name__ == "__main__":
