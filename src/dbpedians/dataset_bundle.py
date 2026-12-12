@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 from rdflib import Graph, URIRef
+from rdflib.exceptions import ParserError
 from rdflib.namespace import FOAF, RDF
 
 from . import source_state
@@ -95,6 +96,18 @@ def make_bundle(build, state, out, commit, *, fixtures=False):
     return verify_bundle(out, version, commit, fixtures=fixtures)
 
 
+def parse_line_rdf(data, label):
+    """Check that the exact exported bytes are equivalent in both RDF syntaxes."""
+    try:
+        text = data.decode("utf-8")
+        nt = Graph().parse(data=text, format="nt")
+        turtle = Graph().parse(data=text, format="turtle")
+    except (ValueError, SyntaxError, ParserError) as exc:
+        raise ValueError(f"{label}: not valid UTF-8 N-Triples and Turtle") from exc
+    require(set(nt) == set(turtle), f"{label}: N-Triples and Turtle parsers disagree")
+    return nt
+
+
 def verify_bundle(directory, version, commit, *, fixtures=False):
     validate_version(version, commit)
     manifest = json.loads((directory / MANIFEST).read_bytes())
@@ -111,7 +124,7 @@ def verify_bundle(directory, version, commit, *, fixtures=False):
                 f"Asset integrity mismatch: {name}")
     aggregate = gzip.decompress((directory / AGGREGATE).read_bytes())
     require(digest(aggregate) == manifest["dataset_sha256"], "Normalized dataset digest mismatch")
-    graph = Graph().parse(data=aggregate.decode(), format="nt")
+    graph = parse_line_rdf(aggregate, AGGREGATE)
     require(bool(graph) and source_state.normalized_nt(graph).encode() == aggregate,
             "Aggregate is not nonempty canonical N-Triples")
     reassembled = Graph()
@@ -132,7 +145,7 @@ def verify_bundle(directory, version, commit, *, fixtures=False):
             expected_names.add(name)
             data = archive.read(name)
             require(digest(data) == row["rdf_sha256"], "Per-source RDF digest mismatch")
-            source = Graph().parse(data=data.decode(), format="nt")
+            source = parse_line_rdf(data, name)
             require((identity, RDF.type, FOAF.Person) in source and source_state.normalized_nt(source).encode() == data,
                     "Per-source RDF is invalid or does not identify the expected profile")
             reassembled += source

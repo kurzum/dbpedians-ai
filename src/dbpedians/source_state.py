@@ -15,7 +15,8 @@ STATE_VERSION = 1
 
 
 def normalized_nt(graph: Graph) -> str:
-    lines = sorted(graph.serialize(format="nt").splitlines())
+    # Unicode NEL and line/paragraph separators inside literals are data, not record breaks.
+    lines = sorted(graph.serialize(format="nt").rstrip("\n").split("\n")) if graph else []
     return "\n".join(lines) + "\n" if lines else ""
 
 
