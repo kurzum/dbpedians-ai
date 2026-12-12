@@ -149,3 +149,18 @@ During crawling and validation, DBpedians KG crawler will inspect candidate link
 The local CLI generates the normalized graph. It retains candidate links and labels their apparent type without automatically asserting equivalence. The original user-authored profile remains simple and easy to maintain.
 
 
+
+### Versioned prototype datasets
+
+DBpedians releases the data, not the software. The data-version tag
+(`dbpedians-data-YYYY-MM-DD`) points to the exact commit that generated the
+snapshot. The release notes link that commit and `dataset-manifest.json` records
+the version, software hash, UTC retrieval time, source coverage and checksums.
+`profiles.nt.gz` and `profiles-by-source.zip` contain the same normalized graph;
+the ZIP groups it into one folder per source and includes `coverage.json`.
+Raw crawl diagnostics and source state are not shipped.
+
+The first private release is deliberately triggered by a reviewed change to
+`.github/first-dataset-version` on `main`. Separate GitHub Actions jobs build,
+publish and verify the files downloaded from the real release. This workflow
+refuses another dataset version after bootstrap and does not run hourly.

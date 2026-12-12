@@ -1,0 +1,156 @@
+name: First private dataset prototype
+on:
+  # Manually requested via changing this file on the default branch. The
+  # first-release guard below refuses any subsequent version. No timer or PR.
+  push:
+    branches: [main]
+    paths: ['.github/first-dataset-version']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-dbpedians-first-dataset
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
+    steps:
+      - name: Set the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - id: bundle
+        name: Build and verify a single complete live snapshot
+        run: |
+          set -euo pipefail
+          version="$(cat .github/first-dataset-version)"
+          state="$RUNNER_TEMP/initial-state.json"
+          python -m dbpedians crawl --out "$RUNNER_TEMP/crawl" --state "$state" --initialize-state
+          python -m dbpedians.dataset_bundle --build "$RUNNER_TEMP/crawl" --state "$state" \
+            --bundle "$RUNNER_TEMP/dataset" --version "$version" --commit "$GITHUB_SHA"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: first-dataset-bundle
+          path: ${{ runner.temp }}/dataset/
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: build
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATA_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: first-dataset-bundle
+          path: ${{ runner.temp }}/dataset
+      - name: Publish only this private first dataset, linked to the producing commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = kurzum/dbpedians-ai
+          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          [[ "$DATA_VERSION" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$GITHUB_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          tag="dbpedians-data-$DATA_VERSION"
+          cd "$RUNNER_TEMP/dataset"
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" --arg version "$DATA_VERSION" \
+            '.software_commit == $sha and .tag == $tag and .data_version == $version and .profile_count > 0' \
+            dataset-manifest.json >/dev/null
+          for name in profiles.nt.gz profiles-by-source.zip; do
+            expected="$(jq -er --arg file "$name" '.assets[$file].sha256' dataset-manifest.json)"
+            actual="$(sha256sum "$name" | cut -d' ' -f1)"
+            test "$expected" = "$actual"
+          done
+          existing="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          if jq -e --arg tag "$tag" 'any(.[][]; .tag_name == $tag and (.draft | not))' <<< "$existing" >/dev/null; then
+            echo "Version already exists. Do not overwrite; downstream verification will inspect it."
+            exit 0
+          fi
+          jq -e 'all(.[][]; .tag_name | startswith("dbpedians-data-") | not)' <<< "$existing" >/dev/null
+          tags="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/tags?per_page=100")"
+          jq -e 'all(.[][]; .name | startswith("dbpedians-data-") | not)' <<< "$tags" >/dev/null
+          {
+            printf 'Versioned prototype dataset %s. The software is not released.\n\n' "$DATA_VERSION"
+            printf 'Software commit: [%s](https://github.com/%s/commit/%s)\n\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf 'The aggregate N-Triples and per-source ZIP were built from the same validated snapshot. See the manifest for checksums and coverage.\n'
+          } > "$RUNNER_TEMP/dataset-release-notes.md"
+          gh release create "$tag" profiles.nt.gz profiles-by-source.zip dataset-manifest.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DBpedians dataset $DATA_VERSION" --notes-file "$RUNNER_TEMP/dataset-release-notes.md"
+
+  verify-downloads:
+    needs: [build, publish]
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATA_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Set the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Download the published files and verify the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="dbpedians-data-$DATA_VERSION"
+          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          tags="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/tags?per_page=100")"
+          jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
+            '[.[][] | select(.name | startswith("dbpedians-data-"))] | length == 1 and .[0].name == $tag and .[0].commit.sha == $sha' <<< "$tags" >/dev/null
+          gh api "/repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq \
+            '{draft, prerelease, url: .html_url, assets: [.assets[].name]}' > "$RUNNER_TEMP/release.json"
+          jq -e '.draft == false and .prerelease == false and (.assets | sort) == ["dataset-manifest.json", "profiles-by-source.zip", "profiles.nt.gz"]' \
+            "$RUNNER_TEMP/release.json" >/dev/null
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/downloaded" \
+            --pattern 'profiles.nt.gz' --pattern 'profiles-by-source.zip' --pattern 'dataset-manifest.json'
+      - name: Verify the two downloads and replay the unchanged release decision
+        run: |
+          set -euo pipefail
+          python -m dbpedians.dataset_bundle --bundle "$RUNNER_TEMP/downloaded" --version "$DATA_VERSION" --commit "$GITHUB_SHA" \
+            | tee "$RUNNER_TEMP/verified-manifest.json"
+          python -m dbpedians crawl --out "$RUNNER_TEMP/replay"
+          python -m dbpedians.release_check --build "$RUNNER_TEMP/replay" --crawl-exit 0 \
+            --baseline "$RUNNER_TEMP/downloaded/dataset-manifest.json" | tee "$RUNNER_TEMP/replay.json"
+          jq -e '.decision == "unchanged"' "$RUNNER_TEMP/replay.json" >/dev/null
+          echo "Verified published assets and commit tag; read-only replay found no change." >> "$GITHUB_STEP_SUMMARY"
