@@ -1,4 +1,4 @@
-name: First private dataset prototype
+name: First private dbpedians-kg release
 on:
   # Manually requested via changing this file on the default branch. The
   # first-release guard below refuses any subsequent version. No timer or PR.
@@ -41,11 +41,12 @@ jobs:
         name: Build and verify a single complete live snapshot
         run: |
           set -euo pipefail
-          version="$(cat .github/first-dataset-version)"
+          test "$(cat .github/first-dataset-version)" = "dbpedians-kg"
           state="$RUNNER_TEMP/initial-state.json"
           python -m dbpedians crawl --out "$RUNNER_TEMP/crawl" --state "$state" --initialize-state
           python -m dbpedians.dataset_bundle --build "$RUNNER_TEMP/crawl" --state "$state" \
-            --bundle "$RUNNER_TEMP/dataset" --version "$version" --commit "$GITHUB_SHA"
+            --bundle "$RUNNER_TEMP/dataset" --commit "$GITHUB_SHA"
+          version="$(jq -er .data_version "$RUNNER_TEMP/dataset/dataset-manifest.json")"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -75,12 +76,12 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = kurzum/dbpedians-ai
           test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
-          [[ "$DATA_VERSION" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$DATA_VERSION" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$ ]]
           [[ "$GITHUB_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
-          tag="dbpedians-data-$DATA_VERSION"
+          tag="dbpedians-kg-$DATA_VERSION"
           cd "$RUNNER_TEMP/dataset"
           jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" --arg version "$DATA_VERSION" \
-            '.software_commit == $sha and .tag == $tag and .data_version == $version and .profile_count > 0' \
+            '.dataset == "dbpedians-kg" and .software_commit == $sha and .tag == $tag and .data_version == $version and .profile_count > 0 and (.sources | length) == .profile_count' \
             dataset-manifest.json >/dev/null
           for name in profiles.nt.gz profiles-by-source.zip; do
             expected="$(jq -er --arg file "$name" '.assets[$file].sha256' dataset-manifest.json)"
@@ -92,17 +93,16 @@ jobs:
             echo "Version already exists. Do not overwrite; downstream verification will inspect it."
             exit 0
           fi
-          jq -e 'all(.[][]; .tag_name | startswith("dbpedians-data-") | not)' <<< "$existing" >/dev/null
+          jq -e 'all(.[][]; .tag_name | startswith("dbpedians-kg-") | not)' <<< "$existing" >/dev/null
           tags="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/tags?per_page=100")"
-          jq -e 'all(.[][]; .name | startswith("dbpedians-data-") | not)' <<< "$tags" >/dev/null
+          jq -e 'all(.[][]; .name | startswith("dbpedians-kg-") | not)' <<< "$tags" >/dev/null
           {
-            printf 'Versioned prototype dataset %s. The software is not released.\n\n' "$DATA_VERSION"
+            printf 'dbpedians-kg %s\n\n' "$DATA_VERSION"
             printf 'Software commit: [%s](https://github.com/%s/commit/%s)\n\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-            printf 'The aggregate N-Triples and per-source ZIP were built from the same validated snapshot. See the manifest for checksums and coverage.\n'
           } > "$RUNNER_TEMP/dataset-release-notes.md"
           gh release create "$tag" profiles.nt.gz profiles-by-source.zip dataset-manifest.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "DBpedians dataset $DATA_VERSION" --notes-file "$RUNNER_TEMP/dataset-release-notes.md"
+            --latest --title "dbpedians-kg $DATA_VERSION" --notes-file "$RUNNER_TEMP/dataset-release-notes.md"
 
   verify-downloads:
     needs: [build, publish]
@@ -133,14 +133,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="dbpedians-data-$DATA_VERSION"
+          tag="dbpedians-kg-$DATA_VERSION"
           test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
           tags="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/tags?per_page=100")"
           jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
-            '[.[][] | select(.name | startswith("dbpedians-data-"))] | length == 1 and .[0].name == $tag and .[0].commit.sha == $sha' <<< "$tags" >/dev/null
+            '[.[][] | select(.name | startswith("dbpedians-kg-"))] | length == 1 and .[0].name == $tag and .[0].commit.sha == $sha' <<< "$tags" >/dev/null
           gh api "/repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq \
-            '{draft, prerelease, url: .html_url, assets: [.assets[].name]}' > "$RUNNER_TEMP/release.json"
-          jq -e '.draft == false and .prerelease == false and (.assets | sort) == ["dataset-manifest.json", "profiles-by-source.zip", "profiles.nt.gz"]' \
+            '{draft, prerelease, name, body, url: .html_url, assets: [.assets[].name]}' > "$RUNNER_TEMP/release.json"
+          jq -e --arg title "dbpedians-kg $DATA_VERSION" --arg sha "$GITHUB_SHA" '.draft == false and .prerelease == false and .name == $title and (.body | startswith($title + "\n")) and (.body | contains("/commit/" + $sha)) and (.assets | sort) == ["dataset-manifest.json", "profiles-by-source.zip", "profiles.nt.gz"]' \
             "$RUNNER_TEMP/release.json" >/dev/null
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/downloaded" \
             --pattern 'profiles.nt.gz' --pattern 'profiles-by-source.zip' --pattern 'dataset-manifest.json'
