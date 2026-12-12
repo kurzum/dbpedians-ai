@@ -162,6 +162,14 @@ retrieval timestamp, status and RDF checksum.
 the ZIP groups it into one folder per source and includes `coverage.json`.
 Raw crawl diagnostics and source state are not shipped.
 
+The .nt payloads use native UTF-8 and one triple per LF-delimited line. The same
+bytes are valid Turtle; quotes, backslashes and literal CR/LF are still escaped.
+CI regression fixtures cover native and escaped Unicode input, non-ASCII IRIs
+and RDF values across both RDFLib and Oxigraph. CI also verifies the aggregate
+and every per-source file from the current release with both RDFLib syntaxes,
+and retains a pytest JUnit report. This does not claim support for legacy
+ASCII-only parsers.
+
 The first private release is deliberately triggered by a reviewed change to
 `.github/first-dataset-version` on `main`. Separate GitHub Actions jobs build,
 publish and verify the files downloaded from the real release. This workflow
