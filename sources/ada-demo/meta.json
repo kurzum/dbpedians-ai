@@ -1,0 +1,49 @@
+{
+  "slug": "ada-demo",
+  "registry_source": "./ada.jsonld",
+  "last_validated_at": "2026-12-13T08:28:16.338332+00:00",
+  "rdf_sha256": "48005702af9630a8134cc42f41df906ab2edbc69ef8552c9356eb49cffd7bd49",
+  "record": {
+    "slug": "ada-demo",
+    "id": "https://dbpedians.dbpedia.org/id/ada-demo#me",
+    "name": "Ada Demo",
+    "image": "",
+    "source": "https://example.test/ada.jsonld",
+    "webid": "https://example.test/ada.jsonld#me",
+    "links": [
+      {
+        "url": "https://example.test/ada-home",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "https://github.com/example",
+        "labels": [
+          "Account"
+        ]
+      }
+    ],
+    "summary": [
+      "Builds developer tools for multilingual knowledge graphs."
+    ],
+    "organization": [
+      "Example University"
+    ],
+    "expertise": [
+      "Knowledge graphs",
+      "RDF"
+    ],
+    "country": [
+      "Germany"
+    ],
+    "chapter": [],
+    "project": [
+      "Ontology mappings"
+    ],
+    "contribution": [
+      "Documented multilingual mapping conventions."
+    ],
+    "role": []
+  }
+}

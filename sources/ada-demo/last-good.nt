@@ -1,0 +1,14 @@
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <http://purl.org/dc/terms/description> "Builds developer tools for multilingual knowledge graphs." .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <http://purl.org/dc/terms/source> <https://example.test/ada.jsonld> .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#DBpID> .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <http://xmlns.com/foaf/0.1/name> "Ada Demo" .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#candidateLinks> <https://example.test/ada-home> .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#candidateLinks> <https://github.com/example> .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#contribution> "Documented multilingual mapping conventions." .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#country> "Germany" .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#expertise> "Knowledge graphs" .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#expertise> "RDF" .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#organization> "Example University" .
+<https://dbpedians.dbpedia.org/id/ada-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#project> "Ontology mappings" .
+<https://example.test/ada.jsonld#me> <http://www.w3.org/2002/07/owl#sameAs> <https://dbpedians.dbpedia.org/id/ada-demo#me> .

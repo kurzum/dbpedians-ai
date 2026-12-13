@@ -1,0 +1,9 @@
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <http://purl.org/dc/terms/description> "Works on entity linking and the contributor experience." .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <http://purl.org/dc/terms/source> <https://example.test/lin.ttl> .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#DBpID> .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <http://xmlns.com/foaf/0.1/name> "Lin Demo" .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#chapter> "Example chapter" .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#contribution> "Wrote onboarding examples for new contributors." .
+<https://dbpedians.dbpedia.org/id/lin-demo#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#expertise> "Entity linking" .
+<https://example.test/lin.ttl#me> <http://www.w3.org/2002/07/owl#sameAs> <https://dbpedians.dbpedia.org/id/lin-demo#me> .

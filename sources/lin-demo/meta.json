@@ -1,0 +1,31 @@
+{
+  "slug": "lin-demo",
+  "registry_source": "./lin.ttl",
+  "last_validated_at": "2026-12-13T08:28:16.347400+00:00",
+  "rdf_sha256": "4382a0057b3bdcac16fb4aea1715b4e1c9234163d7c09f0a81f6881a3cf4f88e",
+  "record": {
+    "slug": "lin-demo",
+    "id": "https://dbpedians.dbpedia.org/id/lin-demo#me",
+    "name": "Lin Demo",
+    "image": "",
+    "source": "https://example.test/lin.ttl",
+    "webid": "https://example.test/lin.ttl#me",
+    "links": [],
+    "summary": [
+      "Works on entity linking and the contributor experience."
+    ],
+    "organization": [],
+    "expertise": [
+      "Entity linking"
+    ],
+    "country": [],
+    "chapter": [
+      "Example chapter"
+    ],
+    "project": [],
+    "contribution": [
+      "Wrote onboarding examples for new contributors."
+    ],
+    "role": []
+  }
+}
