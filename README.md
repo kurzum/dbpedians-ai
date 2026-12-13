@@ -174,3 +174,11 @@ The first private release is deliberately triggered by a reviewed change to
 `.github/first-dataset-version` on `main`. Separate GitHub Actions jobs build,
 publish and verify the files downloaded from the real release. This workflow
 refuses another dataset version after bootstrap and does not run hourly.
+
+The daily bundle path is rehearsed with offline fixtures, not a scheduled job.
+A changed graph may include fresh and stale sources. Stale source files retain
+the exact last-good RDF and original successful fetch time. Missing sources
+are listed without an RDF file. Both downloads must reconstruct the same
+graph; detailed failure reasons stay in the private crawl log. An error-only
+crawl does not qualify as a release. The one-off first release still requires
+every enabled source to validate.
