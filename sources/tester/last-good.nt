@@ -1,0 +1,6 @@
+<https://dbpedians.dbpedia.org/id/tester#me> <http://purl.org/dc/terms/license> <https://dalicc.net/licenselibrary/CC-BY-4.0> .
+<https://dbpedians.dbpedia.org/id/tester#me> <http://purl.org/dc/terms/source> <https://kurzum.github.io/testprofile.ttl> .
+<https://dbpedians.dbpedia.org/id/tester#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<https://dbpedians.dbpedia.org/id/tester#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#DBpID> .
+<https://dbpedians.dbpedia.org/id/tester#me> <http://xmlns.com/foaf/0.1/name> "Tester" .
+<https://kurzum.github.io/testprofile.ttl#me> <http://www.w3.org/2002/07/owl#sameAs> <https://dbpedians.dbpedia.org/id/tester#me> .

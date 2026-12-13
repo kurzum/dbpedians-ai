@@ -1,0 +1,92 @@
+{
+  "slug": "kurzum",
+  "registry_source": "https://kurzum.github.io/profile.jsonld",
+  "last_validated_at": "2026-12-13T08:28:22.738553+00:00",
+  "rdf_sha256": "0c9042d735c630c58b986eb14ff80048dfa113c98d80178002904a73f5cce566",
+  "record": {
+    "slug": "kurzum",
+    "id": "https://dbpedians.dbpedia.org/id/kurzum#me",
+    "name": "Sebastian Hellmann",
+    "image": "https://ldapweb.aksw.org/pic/e74e1b3e-27fe-102c-8214-2b7a227749ab",
+    "source": "https://kurzum.github.io/profile.jsonld",
+    "webid": "https://kurzum.github.io/profile.jsonld#me",
+    "links": [
+      {
+        "url": "http://aksw.org/SebastianHellmann",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "http://www.wikidata.org/entity/Q39429171",
+        "labels": [
+          "Identifier reference"
+        ]
+      },
+      {
+        "url": "https://aksw.org/SebastianHellmann.html",
+        "labels": [
+          "Homepage"
+        ]
+      },
+      {
+        "url": "https://dblp.org/pid/47/2811",
+        "labels": [
+          "Identifier reference"
+        ]
+      },
+      {
+        "url": "https://de.linkedin.com/in/kurzum",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "https://github.com/kurzum",
+        "labels": [
+          "Account"
+        ]
+      },
+      {
+        "url": "https://global.dbpedia.org/id/3eGWH",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "https://orcid.org/0000-0001-6006-5103",
+        "labels": [
+          "Identifier reference"
+        ]
+      },
+      {
+        "url": "https://scholar.google.com/citations?user=caLrIhoAAAAJ",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "https://www.researchgate.net/profile/Sebastian-Hellmann",
+        "labels": [
+          "Candidate"
+        ]
+      },
+      {
+        "url": "https://www.semanticscholar.org/author/Sebastian-Hellmann/2024066",
+        "labels": [
+          "Candidate"
+        ]
+      }
+    ],
+    "summary": [],
+    "organization": [
+      "https://infai.org/"
+    ],
+    "expertise": [],
+    "country": [],
+    "chapter": [],
+    "project": [],
+    "contribution": [],
+    "role": []
+  }
+}

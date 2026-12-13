@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "fixtures": false,
+  "profiles": [
+    "kurzum",
+    "tester"
+  ]
+}

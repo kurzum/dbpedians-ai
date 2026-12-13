@@ -1,0 +1,32 @@
+{
+  "profiles": [
+    {
+      "slug": "kurzum",
+      "source": "https://kurzum.github.io/profile.jsonld",
+      "checked_at": "2026-12-13T08:28:22.738553+00:00",
+      "retrieved_at": "2026-12-13T08:28:22.738553+00:00",
+      "resolved_source": "https://kurzum.github.io/profile.jsonld",
+      "status": "valid",
+      "last_validated_at": "2026-12-13T08:28:22.738553+00:00",
+      "rdf_sha256": "0c9042d735c630c58b986eb14ff80048dfa113c98d80178002904a73f5cce566"
+    },
+    {
+      "slug": "tester",
+      "source": "https://kurzum.github.io/testprofile.ttl",
+      "checked_at": "2026-12-13T08:28:23.002103+00:00",
+      "retrieved_at": "2026-12-13T08:28:23.002103+00:00",
+      "resolved_source": "https://kurzum.github.io/testprofile.ttl",
+      "status": "valid",
+      "last_validated_at": "2026-12-13T08:28:23.002103+00:00",
+      "rdf_sha256": "0fd3de5bdbff8337b265b9d3ecb5fb33b9cdbe4a15f0a50b32d2ac9226aa33af"
+    }
+  ],
+  "accepted": 2,
+  "invalid": 0,
+  "stateful": true,
+  "counts": {
+    "valid": 2,
+    "stale": 0,
+    "missing": 0
+  }
+}
