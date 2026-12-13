@@ -1,0 +1,217 @@
+name: Initialize private live crawl checkpoint
+on:
+  # One reviewed main-branch change. No PR, timer, deploy or release.
+  push:
+    branches: [main]
+    paths: ['.github/live-checkpoint-baseline']
+
+permissions:
+  contents: read
+
+# The live ref is a single writer; the checkpoint command also atomically leases it.
+concurrency:
+  group: dbpedians-live-checkpoint
+  cancel-in-progress: false
+
+env:
+  BASELINE_VERSION: '2026-12-12T084932Z'
+  RELEASE_COMMIT: '0f189a17478a4a83d4fd5756815c37082f8c839a4fc4c0175bfd141fe4f82970'
+  BASELINE_MANIFEST_SHA: '08802babb909cbf33bbd0140bccdb47540b9d13cfc7efb90231672d9019a7527'
+
+jobs:
+  prepare:
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Download the exact private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          tag="dbpedians-kg-$BASELINE_VERSION"
+          test "$(gh api "/repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$RELEASE_COMMIT"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release" \
+            --pattern dataset-manifest.json --pattern profiles.nt.gz --pattern profiles-by-source.zip
+          manifest="$RUNNER_TEMP/release/dataset-manifest.json"
+          printf '%s  %s\n' "$BASELINE_MANIFEST_SHA" "$manifest" | sha256sum --check --status
+          python -m dbpedians.dataset_bundle --bundle "$RUNNER_TEMP/release" \
+            --version "$BASELINE_VERSION" --commit "$RELEASE_COMMIT" >/dev/null
+      - name: Generate fresh state and match every source to the release
+        run: |
+          set -euo pipefail
+          test "$(cat .github/live-checkpoint-baseline)" = "$BASELINE_VERSION"
+          stage="$RUNNER_TEMP/stage"
+          mkdir "$stage"
+          python -m dbpedians crawl --out "$RUNNER_TEMP/fresh" --state "$stage/state.json" --initialize-state
+          cp "$RUNNER_TEMP/fresh/"{crawl-report.json,profiles.nt} "$stage/"
+          cp "$RUNNER_TEMP/release/dataset-manifest.json" "$stage/"
+          manifest="$stage/dataset-manifest.json"
+          python -m dbpedians.checkpoint_baseline --build "$stage" --state "$stage/state.json" \
+            --baseline "$manifest" --version "$BASELINE_VERSION" --release-commit "$RELEASE_COMMIT" \
+            --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-checkpoint-staging
+          path: ${{ runner.temp }}/stage/
+          if-no-files-found: error
+          retention-days: 1
+
+  persist:
+    needs: prepare
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      revision: ${{ steps.write.outputs.revision }}
+    steps:
+      - run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-checkpoint-staging
+          path: ${{ runner.temp }}/stage/
+      - name: Recheck staged data without profile requests
+        run: |
+          set -euo pipefail
+          test "$(cat .github/live-checkpoint-baseline)" = "$BASELINE_VERSION"
+          stage="$RUNNER_TEMP/stage"
+          manifest="$stage/dataset-manifest.json"
+          printf '%s  %s\n' "$BASELINE_MANIFEST_SHA" "$manifest" | sha256sum --check --status
+          python -m dbpedians.checkpoint_baseline --build "$stage" --state "$stage/state.json" \
+            --baseline "$manifest" --version "$BASELINE_VERSION" --release-commit "$RELEASE_COMMIT" \
+            --commit "$GITHUB_SHA"
+      - id: write
+        name: Create only the previously absent live Git checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          authorization="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$authorization"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $authorization"
+          unset GH_TOKEN authorization
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          stage="$RUNNER_TEMP/stage"
+          revision="$(python -m dbpedians.checkpoint advance "$stage/state.json" --expect uninitialized \
+            --report "$stage/crawl-report.json")"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+          printf 'Committed [live checkpoint](%s/%s/tree/%s).\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$revision" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    needs: persist
+    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Download the exact private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          tag="dbpedians-kg-$BASELINE_VERSION"
+          test "$(gh api "/repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$RELEASE_COMMIT"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release" \
+            --pattern dataset-manifest.json --pattern profiles.nt.gz --pattern profiles-by-source.zip
+          manifest="$RUNNER_TEMP/release/dataset-manifest.json"
+          printf '%s  %s\n' "$BASELINE_MANIFEST_SHA" "$manifest" | sha256sum --check --status
+          python -m dbpedians.dataset_bundle --bundle "$RUNNER_TEMP/release" \
+            --version "$BASELINE_VERSION" --commit "$RELEASE_COMMIT" >/dev/null
+      - name: Restore the exact new checkpoint from Git, with no staging artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_REVISION: ${{ needs.persist.outputs.revision }}
+        run: |
+          set -euo pipefail
+          authorization="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$authorization"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $authorization"
+          unset GH_TOKEN authorization
+          revision="$(python -m dbpedians.checkpoint restore "$RUNNER_TEMP/replay/state.json")"
+          test "$revision" = "$EXPECTED_REVISION"
+          git show "$revision:crawl-report.json" > "$RUNNER_TEMP/committed-report.json"
+          printf 'Restored exact checkpoint %s from Git.\n' "$revision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prove changed source attribution and missing expected state fail closed
+        run: |
+          set -euo pipefail
+          git init -q --bare "$RUNNER_TEMP/empty.git"
+          if python -m dbpedians.checkpoint --remote "$RUNNER_TEMP/empty.git" restore "$RUNNER_TEMP/missing.json" \
+            2>"$RUNNER_TEMP/missing-error"; then
+            echo "Unexpected restore success with missing state"; exit 1
+          fi
+          grep -F 'Expected checkpoint ref is missing' "$RUNNER_TEMP/missing-error"
+          test ! -e "$RUNNER_TEMP/missing.json"
+          python - <<'PY'
+          import json, os
+          from copy import deepcopy
+          from pathlib import Path
+          from dbpedians.checkpoint_baseline import compare
+          reference = json.loads((Path(os.environ["RUNNER_TEMP"]) / "release/dataset-manifest.json").read_bytes())
+          wrong = deepcopy(reference)
+          wrong["sources"][0]["source_url"] = "https://example.test/not-the-registered-source"
+          try:
+              compare(wrong, reference)
+          except ValueError as exc:
+              if "registered URL differs" not in str(exc):
+                  raise
+              print("Identical aggregate with different source attribution was refused.")
+          else:
+              raise SystemExit("Incorrect source attribution was accepted.")
+          PY
+      - name: Refresh diagnostics and simulate one outage without writing
+        run: |
+          set -euo pipefail
+          python scripts/verify-live-replay.py "$RUNNER_TEMP/replay" \
+            "$RUNNER_TEMP/release/dataset-manifest.json" "$RUNNER_TEMP/committed-report.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
