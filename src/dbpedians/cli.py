@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urldefrag
 
+from rdflib.exceptions import ParserError
 from rdflib import Graph, Literal, RDF, URIRef
 from rdflib.namespace import DCTERMS, PROV
 
@@ -39,6 +40,8 @@ def bounded(data):
 
 
 def readable_error(exc: Exception) -> str:
+    if isinstance(exc, (SyntaxError, ParserError)):
+        return "Profile contains invalid RDF syntax"
     if isinstance(exc, socket.gaierror):
         return "Could not resolve the profile hostname"
     if isinstance(exc, TimeoutError):
