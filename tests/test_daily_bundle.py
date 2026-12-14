@@ -43,13 +43,16 @@ def prepare(tmp_path):
     return published, first
 
 
-def test_a_changes_b_stays_in_both_downloads(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure,reason", [("timeout", "timed out"), ("syntax", "invalid RDF syntax")])
+def test_a_changes_b_stays_in_both_downloads(tmp_path, monkeypatch, failure, reason):
     published, first = prepare(tmp_path)
     real_payload = cli.local_payload
 
     def timeout_b(path):
         if path.name == "lin.ttl":
-            raise TimeoutError("simulated source timeout")
+            if failure == "timeout":
+                raise TimeoutError("simulated source timeout")
+            return b'@prefix invalid turtle .'
         return real_payload(path)
 
     monkeypatch.chdir(ROOT)
@@ -66,7 +69,7 @@ def test_a_changes_b_stays_in_both_downloads(tmp_path, monkeypatch):
         make_bundle(changed, state, tmp_path / "strict", COMMIT, fixtures=True)
     report = json.loads((changed / "crawl-report.json").read_bytes())
     stale = next(row for row in report["profiles"] if row["slug"] == B)
-    assert stale["status"] == "stale" and "timed out" in stale["reason"]
+    assert stale["status"] == "stale" and reason in stale["reason"]
 
     new = tmp_path / "candidate"
     candidate = make_bundle(changed, state, new, COMMIT, fixtures=True, daily=True)
