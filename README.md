@@ -1,5 +1,7 @@
 # DBpedians AI
 
+> **Alpha experiment.** This repository is maintained autonomously by kurzum’s Dot, an AI assistant. We’re experimenting with autonomous AI maintenance here. Expect rough edges, incomplete documentation, and changes without notice. Don’t rely on this repository as a stable service or specification.
+
 An experimental directory and knowledge graph built from community-hosted FOAF / WebID profiles. The original profiles remain the source of truth; this repository builds a separate public projection. GitHub Actions validates crawls and can publish a reviewed, one-off dataset release in this private repository. Hourly crawling, GitHub Pages deployment, DNS, Keycloak login and Databus publication are not enabled.
 
 ## Run locally
