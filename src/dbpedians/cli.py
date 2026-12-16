@@ -119,9 +119,11 @@ def crawl(args):
                 raise ValueError("The subject WebID must be anchored in the registered source document")
             artifact, record = export_person(graph, person, entry.slug, resolved)
         except Exception as exc:
-            detail = readable_error(exc)[:360]
-            print(f"{entry.slug}: {detail}", file=sys.stderr)
-            row = {**base, "checked_at": stamp, "status": "invalid", "reason": detail}
+            row = {**base, "checked_at": stamp, "status": "invalid"}
+            if not args.public_status:
+                detail = readable_error(exc)[:360]
+                print(f"{entry.slug}: {detail}", file=sys.stderr)
+                row["reason"] = detail
             if state_path:
                 old = previous.get(entry.slug)
                 row["status"] = "missing"
@@ -141,7 +143,8 @@ def crawl(args):
                 row.update(last_validated_at=stamp, rdf_sha256=item["rdf_sha256"])
             result.append(row)
     total = sum(row["status"] == "invalid" for row in result)
-    write_report(report, result, len(accepted), total, stateful=state_path is not None)
+    write_report(report, result, len(accepted), total, stateful=state_path is not None,
+                 public=args.public_status)
     if state_path and any(row["status"] in {"stale", "missing"} for row in result) and not any(
             row["status"] == "valid" for row in result):
         print("No enabled source validated; last dataset and source state kept.", file=sys.stderr)
@@ -207,6 +210,8 @@ def main(argv=None):
     run.add_argument("--state", type=Path, help="private path to persistent last-good source snapshots")
     run.add_argument("--initialize-state", action="store_true",
                      help="explicitly start a new state file; never replaces an existing one")
+    run.add_argument("--public-status", action="store_true",
+                     help="write only public crawl status; omit detailed errors")
     run.add_argument("--limit", type=int, help="maximum number of enabled profiles to process")
     run.add_argument("--fixtures", action="store_true", help="offline testing; files relative to registry")
     verify = actions.add_parser("validate", help="validate a local RDF profile")
@@ -222,5 +227,7 @@ def main(argv=None):
         print(f"Valid WebID: {validate(graph, args.slug)}")
         return 0
     except Exception as exc:
-        print(f"Error: {exc if type(exc) is ValueError else type(exc).__name__}", file=sys.stderr)
+        detail = ("Crawl could not complete" if getattr(args, "public_status", False)
+                  else exc if type(exc) is ValueError else type(exc).__name__)
+        print(f"Error: {detail}", file=sys.stderr)
         return 1

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   crawl:
-    if: github.repository == 'kurzum/dbpedians-ai' && github.event.repository.private && github.ref == 'refs/heads/main'
+    if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -36,12 +36,11 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install .
       - id: restore
-        name: Restore last-good sources from private Git
+        name: Restore last-good sources from Git
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
@@ -49,14 +48,13 @@ jobs:
           revision="$(python -m dbpedians.checkpoint restore "$RUNNER_TEMP/state.json")"
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
       - name: Check enabled profile URLs and record successes and failures
-        run: python -m dbpedians crawl --out "$RUNNER_TEMP/crawl" --state "$RUNNER_TEMP/state.json"
+        run: python -m dbpedians crawl --public-status --out "$RUNNER_TEMP/crawl" --state "$RUNNER_TEMP/state.json"
       - name: Commit the crawl log and last-good RDF
         env:
           GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.restore.outputs.revision }}
         run: |
           set -euo pipefail
-          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
@@ -72,7 +70,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "/repos/$GITHUB_REPOSITORY" --jq .private)" = true
           tag="$(gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er '
             [.[][] | select(((.draft or .prerelease) | not) and (.tag_name | startswith("dbpedians-kg-")))]
             | sort_by(.published_at) | last
@@ -104,7 +101,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: private-crawl-report
+          name: crawl-status
           path: ${{ runner.temp }}/crawl/crawl-report.json
           retention-days: 7
           if-no-files-found: ignore
