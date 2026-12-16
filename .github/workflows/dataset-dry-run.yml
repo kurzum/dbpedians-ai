@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           build="$RUNNER_TEMP/dbpedians-live"
           crawl_exit=0
-          python -m dbpedians crawl --out "$build" || crawl_exit=$?
+          python -m dbpedians crawl --public-status --out "$build" || crawl_exit=$?
           args=()
           baseline="$RUNNER_TEMP/dbpedians-baseline/dataset-manifest.json"
           if [[ -f "$baseline" ]]; then args=(--baseline "$baseline"); fi

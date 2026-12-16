@@ -265,3 +265,32 @@ def test_fixture_branch_keeps_stale_rdf_and_report_together(workspace, tmp_path,
     restored = tmp_path / "restored.json"
     assert checkpoint.restore(remote, restored, fixture_run="123") == second
     assert json.loads(restored.read_bytes()) == json.loads(state.read_bytes())
+
+
+def test_public_status_reports_outages_without_diagnostics(workspace):
+    from dbpedians.checkpoint_folder import pack, unpack
+
+    fixtures, _, build, state, crawl = workspace
+    assert crawl("--initialize-state", "--public-status").returncode == 0
+    before = records(build)
+    previous = baseline(build, state.parent / "release.json")
+    (fixtures / "lin.ttl").unlink()
+    result = crawl("--public-status")
+    assert result.returncode == 0, result.stderr
+    status = records(build)
+    assert status["lin-demo"]["status"] == "stale"
+    assert status["lin-demo"]["rdf_sha256"] == before["lin-demo"]["rdf_sha256"]
+    assert all("reason" not in row and "resolved_source" not in row for row in status.values())
+    assert "FileNotFoundError" not in result.stderr
+    assert "FileNotFoundError" not in (build / "summary.md").read_text()
+    saved, _ = unpack(pack(state, build / "crawl-report.json", fixtures=True), fixture_ref=True)
+    assert len(saved) == 2
+    assert decision(build, 0, previous)["decision"] == "unchanged"
+
+    old = state.read_bytes()
+    (fixtures / "ada.jsonld").unlink()
+    failed = crawl("--public-status")
+    assert failed.returncode == 1
+    assert state.read_bytes() == old
+    assert all(row["status"] == "stale" and "reason" not in row for row in records(build).values())
+    assert "FileNotFoundError" not in failed.stderr
