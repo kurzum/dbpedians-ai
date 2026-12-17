@@ -1,0 +1,25 @@
+name: DBpedians profile request
+description: Submit a self-hosted FOAF profile for the reviewed team pilot.
+title: "Profile request: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Submit only the two public fields below. Do not include
+        passwords, email addresses, or evidence of account access.
+        See the [pilot guide](https://github.com/kurzum/dbpedians-ai#join-dbpediansdbpediaorg---basics).
+  - type: input
+    id: keycloak_username
+    attributes:
+      label: DBpedia Keycloak username
+      description: Use your DBpedia sign-in username, not your GitHub handle or display name. It determines your official DBpID.
+    validations:
+      required: true
+  - type: input
+    id: foaf_url
+    attributes:
+      label: Public FOAF profile HTTPS URL
+      description: Provide the profile file URL, without a #me fragment. Only publish details intended for public redistribution.
+      placeholder: https://example.org/profile.jsonld
+    validations:
+      required: true

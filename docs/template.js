@@ -12,7 +12,7 @@ form.addEventListener("submit", (event) => {
   }
   if (!source.hash) source.hash = "me";
   const profile = {
-    "@context": "https://dbpedians.dbpedia.org/context.json",
+    "@context": "https://kurzum.github.io/dbpedians/context.json",
     "@id": source.href,
     "@type": "Person",
     name: data.get("name").trim(),

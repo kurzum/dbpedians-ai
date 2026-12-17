@@ -1,4 +1,6 @@
 """Identity validation is not authentication: the registry is reviewed."""
+from urllib.parse import urldefrag
+
 from rdflib import Graph, Literal, RDF, URIRef
 from rdflib.namespace import FOAF, OWL, Namespace
 
@@ -30,3 +32,10 @@ def validate(graph: Graph, slug: str) -> URIRef:
     if topics and subject not in topics:
         raise ValueError("The identity link does not belong to the profile's primary topic")
     return subject
+
+
+def validate_source(graph: Graph, slug: str, registered: str, resolved: str) -> URIRef:
+    person = validate(graph, slug)
+    if urldefrag(str(person))[0] not in {urldefrag(registered)[0], resolved}:
+        raise ValueError("The subject WebID must be anchored in the registered source document")
+    return person

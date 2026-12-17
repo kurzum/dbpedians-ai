@@ -76,17 +76,19 @@ The KG about DBpedians (people and orgs)
 ### What this github project does
 
 ## Join dbpedians.dbpedia.org - basics
-1. Get your DBpedia-normalized person URI
-DBpedia mints a normalized DBpedian URI using the DBpedia keycloak account name as a stable local slug, following the pattern `https://dbpedians.dbpedia.org/id/${keycloak-name}#me` .
-Normally, this is the login of your keycloak. This should also be the username of the forum and other things. 
-2. Create your own FOAF profile. Doing so on github.io works, but it can also be any file on any server. See below for more guidance on the FOAF profile and requirements.  
-3. Add the owl:sameAs link to the DBpedian URI to your ID in the FOAF profile. Example:    
-```
-   "@id": "https://kurzum.github.io/profile.jsonld#me",
-   "owl:sameAs": "https://dbpedians.dbpedia.org/id/kurzum#me",
-``` 
-4. Add your URL to the list for crawling   
+### Reviewed team pilot
 
+1. Start with [Sebastian’s FOAF profile](https://github.com/kurzum/kurzum.github.io/blob/master/profile.jsonld) and keep its [JSON-LD context](https://kurzum.github.io/dbpedians/context.json). A named person and the identity link are enough; extra links and personal details are optional.
+2. Host your profile at a public HTTPS file URL, for example `https://example.org/profile.jsonld`. Give the person a WebID anchored in that file, for example `https://example.org/profile.jsonld#me`. Link it with exactly one DBpID `owl:sameAs`: `https://dbpedians.dbpedia.org/id/<keycloak-username>#me`. The **DBpedia Keycloak sign-in username**, not your GitHub handle or display name, supplies the official URI path.
+3. Open a [profile request](https://github.com/kurzum/dbpedians-ai/issues/new?template=profile-request.yml) with your **Keycloak username** and **FOAF file URL** (without `#me`). Issues are public; submit only those two fields. You can also send them privately to a maintainer. Only publish FOAF details you are comfortable having redistributed.
+
+Maintainers: triage the URL first. Then run the read-only check from a checkout with the project installed:
+
+```bash
+python -m dbpedians preflight 'example-user' 'https://example.org/profile.jsonld'
+```
+
+The check reports fetch, RDF parsing, and identity-link failures separately. Passing it is not proof of account ownership. Verify control of the Keycloak account privately, then open a reviewed PR for the `profiles.tsv` entry. An issue never starts a crawl or adds a profile by itself.
 
 ## TODO
 * dbpedians.dbpedia.org.  CNAME  dbpedia.github.io.
