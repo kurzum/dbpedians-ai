@@ -4,18 +4,18 @@
       "slug": "kurzum",
       "source": "https://kurzum.github.io/profile.jsonld",
       "status": "valid",
-      "checked_at": "2026-12-16T17:59:41.022618+00:00",
-      "retrieved_at": "2026-12-16T17:59:41.022618+00:00",
-      "last_validated_at": "2026-12-16T17:59:41.022618+00:00",
+      "checked_at": "2026-12-17T14:25:10.438341+00:00",
+      "retrieved_at": "2026-12-17T14:25:10.438341+00:00",
+      "last_validated_at": "2026-12-17T14:25:10.438341+00:00",
       "rdf_sha256": "0c9042d735c630c58b986eb14ff80048dfa113c98d80178002904a73f5cce566"
     },
     {
       "slug": "tester",
       "source": "https://kurzum.github.io/testprofile.ttl",
       "status": "valid",
-      "checked_at": "2026-12-16T17:59:41.238685+00:00",
-      "retrieved_at": "2026-12-16T17:59:41.238685+00:00",
-      "last_validated_at": "2026-12-16T17:59:41.238685+00:00",
+      "checked_at": "2026-12-17T14:25:10.614353+00:00",
+      "retrieved_at": "2026-12-17T14:25:10.614353+00:00",
+      "last_validated_at": "2026-12-17T14:25:10.614353+00:00",
       "rdf_sha256": "0fd3de5bdbff8337b265b9d3ecb5fb33b9cdbe4a15f0a50b32d2ac9226aa33af"
     }
   ],
