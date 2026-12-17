@@ -8,7 +8,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urldefrag
+from urllib.parse import urlsplit
 
 from rdflib.exceptions import ParserError
 from rdflib import Graph, Literal, RDF, URIRef
@@ -18,9 +18,9 @@ from .crawler import MAX_BYTES, fetch
 from .export import export_person
 from .rdfio import parse
 from .report import write_json, write_report
-from .registry import read_registry
+from .registry import canonical, read_registry, web_url
 from .site import path_slug, write_site
-from .validator import validate
+from .validator import validate, validate_source
 from . import source_state
 
 
@@ -114,9 +114,8 @@ def crawl(args):
             else:
                 payload, resolved, media = fetch(entry.url)
             graph = parse(bounded(payload), resolved, media, context)
-            person = validate(graph, entry.slug)
-            if args.fixtures is False and urldefrag(str(person))[0] not in {urldefrag(entry.url)[0], resolved}:
-                raise ValueError("The subject WebID must be anchored in the registered source document")
+            person = (validate(graph, entry.slug) if args.fixtures
+                      else validate_source(graph, entry.slug, entry.url, resolved))
             artifact, record = export_person(graph, person, entry.slug, resolved)
         except Exception as exc:
             row = {**base, "checked_at": stamp, "status": "invalid"}
@@ -198,6 +197,30 @@ def crawl(args):
     return 0
 
 
+def preflight(args):
+    canonical(args.slug)
+    if not web_url(args.url) or urlsplit(args.url).scheme != "https" or "#" in args.url:
+        raise ValueError("Use a public HTTPS profile file URL without a fragment")
+    context = context_from(args.assets)
+    try:
+        payload, resolved, media = fetch(args.url)
+    except Exception as exc:
+        print(f"Fetch failed: {readable_error(exc)}", file=sys.stderr)
+        return 1
+    try:
+        graph = parse(bounded(payload), resolved, media, context)
+    except Exception as exc:
+        print(f"RDF could not be parsed: {readable_error(exc)}", file=sys.stderr)
+        return 1
+    try:
+        person = validate_source(graph, args.slug, args.url, resolved)
+    except ValueError as exc:
+        print(f"Profile validation failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"Valid WebID: {person}. Keycloak account control still needs private review.")
+    return 0
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(prog="dbpedians")
     actions = cli.add_subparsers(dest="action", required=True)
@@ -219,10 +242,16 @@ def main(argv=None):
     verify.add_argument("file", type=Path)
     verify.add_argument("--source", default="https://example.test/profile.jsonld")
     verify.add_argument("--assets", type=Path, default=Path("docs"))
+    pilot = actions.add_parser("preflight", help="check one maintainer-reviewed public profile URL")
+    pilot.add_argument("slug")
+    pilot.add_argument("url")
+    pilot.add_argument("--assets", type=Path, default=Path("docs"))
     args = cli.parse_args(argv)
     try:
         if args.action == "crawl":
             return crawl(args)
+        if args.action == "preflight":
+            return preflight(args)
         graph = parse(bounded(local_payload(args.file)), args.source, "", context_from(args.assets))
         print(f"Valid WebID: {validate(graph, args.slug)}")
         return 0
