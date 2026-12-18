@@ -8,8 +8,10 @@ import sys
 from zipfile import ZipFile
 
 import pytest
+from rdflib import Graph, URIRef
+from rdflib.namespace import OWL, PROV
 
-from dbpedians import cli
+from dbpedians import cli, source_state
 from dbpedians.dataset_bundle import AGGREGATE, MANIFEST, SOURCES, make_bundle, verify_bundle
 from dbpedians.release_check import decision
 
@@ -110,3 +112,37 @@ def test_never_validated_is_listed_without_an_rdf_file_and_all_failed_cannot_bun
     assert decision(failed, code, out / MANIFEST)["decision"] == "failed-crawl"
     with pytest.raises(ValueError, match="valid fresh source"):
         make_bundle(failed, state, tmp_path / "forbidden", COMMIT, fixtures=True, daily=True)
+
+
+def test_release_upgrades_legacy_stale_projection_without_refetch(tmp_path):
+    prepare(tmp_path)
+    state = tmp_path / "state.json"
+    saved = source_state.load(state, fixtures=True)
+    graph, record = source_state.restore(B, saved[B])
+    dbpid, webid = URIRef(record["id"]), URIRef(record["webid"])
+    projection = URIRef(str(dbpid).partition("#")[0] + "/profile.ttl")
+    outbound = (dbpid, OWL.sameAs, webid)
+    inbound = (webid, OWL.sameAs, dbpid)
+    provenance = (projection, PROV.wasDerivedFrom, URIRef(record["source"]))
+    stamp = saved[B]["last_validated_at"]
+    graph.remove(outbound).remove(provenance).add(inbound)
+    saved[B] = source_state.snapshot(B, saved[B]["registry_source"], stamp, graph, record)
+    source_state.save(state, saved, fixtures=True)
+    (tmp_path / "lin.ttl").unlink()
+
+    built, code = crawl(tmp_path, "upgrade")
+    assert code == 0
+    out = tmp_path / "upgraded-bundle"
+    manifest = make_bundle(built, state, out, COMMIT, fixtures=True, daily=True)
+    assert manifest == verify_bundle(out, manifest["data_version"], COMMIT, fixtures=True)
+    source = next(row for row in manifest["sources"] if row["slug"] == B)
+    assert source["status"] == "stale" and source["retrieved_at"] == stamp
+    with ZipFile(out / SOURCES) as archive:
+        parts = {slug: Graph().parse(data=archive.read(f"{slug}/profile.nt"), format="nt") for slug in (A, B)}
+    merged = Graph().parse(data=gzip.decompress((out / AGGREGATE).read_bytes()), format="nt")
+    for result in (parts[B], merged):
+        assert outbound in result and inbound not in result and provenance in result
+    assert len(list(parts[A].triples((None, PROV.wasDerivedFrom, None)))) == 1
+
+    replay, code = crawl(tmp_path, "upgrade-replay")
+    assert decision(replay, code, out / MANIFEST)["decision"] == "unchanged"

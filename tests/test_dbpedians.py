@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import FOAF, OWL
+from rdflib.namespace import FOAF, OWL, PROV
 
 from dbpedians import cli, crawler
 from dbpedians.export import export_person
@@ -56,10 +56,15 @@ def test_projection_has_no_email_no_inferred_identity():
     person = validate(g, "ada-demo")
     g.add((person, FOAF.mbox, URIRef("mailto:test@example.test")))
     g.add((person, D.dbpediaCanUseMyEmailToContactMe, Literal(True)))
-    out, info = export_person(g, person, "ada-demo", source)
+    registered = "https://example.test/registered.jsonld#profile"
+    out, info = export_person(g, person, "ada-demo", source, registered_source=registered)
     assert not list(out.triples((None, FOAF.mbox, None)))
     assert not list(out.triples((None, D.dbpediaCanUseMyEmailToContactMe, None)))
-    assert list(out.subject_objects(OWL.sameAs)) == [(person, URIRef(canonical("ada-demo")))]
+    assert list(out.subject_objects(OWL.sameAs)) == [(URIRef(canonical("ada-demo")), person)]
+    projection = URIRef(canonical("ada-demo").partition("#")[0] + "/profile.ttl")
+    assert list(out.subject_objects(PROV.wasDerivedFrom)) == [
+        (projection, URIRef("https://example.test/registered.jsonld"))
+    ]
     assert any(x["labels"] == ["Account"] for x in info["links"])
 
 

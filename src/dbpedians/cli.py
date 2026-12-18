@@ -15,7 +15,7 @@ from rdflib import Graph, Literal, RDF, URIRef
 from rdflib.namespace import DCTERMS, PROV
 
 from .crawler import MAX_BYTES, fetch
-from .export import export_person
+from .export import export_person, normalize_projection
 from .rdfio import parse
 from .report import write_json, write_report
 from .registry import canonical, read_registry, web_url
@@ -116,7 +116,8 @@ def crawl(args):
             graph = parse(bounded(payload), resolved, media, context)
             person = (validate(graph, entry.slug) if args.fixtures
                       else validate_source(graph, entry.slug, entry.url, resolved))
-            artifact, record = export_person(graph, person, entry.slug, resolved)
+            artifact, record = export_person(
+                graph, person, entry.slug, resolved, registered_source=None if args.fixtures else entry.url)
         except Exception as exc:
             row = {**base, "checked_at": stamp, "status": "invalid"}
             if not args.public_status:
@@ -128,6 +129,12 @@ def crawl(args):
                 row["status"] = "missing"
                 if old is not None:
                     artifact, record = source_state.restore(entry.slug, old)
+                    # Restore and verify saved bytes first, then upgrade the public links
+                    # without treating an outage as a new successful fetch.
+                    document = record["source"] if args.fixtures else old["registry_source"]
+                    if normalize_projection(artifact, URIRef(record["id"]), URIRef(record["webid"]), document):
+                        old = source_state.snapshot(entry.slug, old["registry_source"],
+                                                    old["last_validated_at"], artifact, record)
                     accepted.append((entry.slug, artifact, record))
                     new_state[entry.slug] = old
                     row.update(status="stale", last_validated_at=old["last_validated_at"],
