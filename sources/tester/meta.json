@@ -1,8 +1,8 @@
 {
   "slug": "tester",
   "registry_source": "https://kurzum.github.io/testprofile.ttl",
-  "last_validated_at": "2026-12-17T14:25:10.614353+00:00",
-  "rdf_sha256": "0fd3de5bdbff8337b265b9d3ecb5fb33b9cdbe4a15f0a50b32d2ac9226aa33af",
+  "last_validated_at": "2026-12-18T13:56:50.768911+00:00",
+  "rdf_sha256": "88ba86afe7e7ed02d2a9ce89df06c8cd5f6d348d6d801a86af91a762b3a169db",
   "record": {
     "slug": "tester",
     "id": "https://dbpedians.dbpedia.org/id/tester#me",
