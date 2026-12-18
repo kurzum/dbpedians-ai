@@ -1,9 +1,9 @@
 """Project a reviewed, allowlisted public graph and directory record."""
 from collections import defaultdict
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urlsplit
 
 from rdflib import Graph, Literal, RDF, URIRef
-from rdflib.namespace import DCTERMS, FOAF, OWL, RDFS, SKOS
+from rdflib.namespace import DCTERMS, FOAF, OWL, PROV, RDFS, SKOS
 
 from .registry import canonical, web_url
 from .validator import D, NAMES, S, SH
@@ -53,7 +53,21 @@ def account_label(url: str) -> str:
     return "Candidate"
 
 
-def export_person(graph: Graph, person: URIRef, slug: str, source: str):
+def normalize_projection(graph: Graph, identity: URIRef, person: URIRef, document: str) -> bool:
+    """Set the public links, including when restoring an older projection."""
+    inbound = (person, OWL.sameAs, identity)
+    outbound = (identity, OWL.sameAs, person)
+    projection = URIRef(urldefrag(str(identity))[0] + "/profile.ttl")
+    provenance = (projection, PROV.wasDerivedFrom, URIRef(urldefrag(document)[0]))
+    if inbound not in graph and outbound in graph and provenance in graph:
+        return False
+    graph.remove(inbound)
+    graph.add(outbound)
+    graph.add(provenance)
+    return True
+
+
+def export_person(graph: Graph, person: URIRef, slug: str, source: str, *, registered_source: str | None = None):
     identity = URIRef(canonical(slug))
     out = Graph()
     out.bind("dbpedians", D)
@@ -61,7 +75,7 @@ def export_person(graph: Graph, person: URIRef, slug: str, source: str):
     out.bind("dct", DCTERMS)
     out.add((identity, RDF.type, FOAF.Person))
     out.add((identity, RDF.type, D.DBpID))
-    out.add((person, OWL.sameAs, identity))
+    normalize_projection(out, identity, person, registered_source or source)
     out.add((identity, DCTERMS.source, URIRef(source)))
     for license in set(graph.objects(person, DCTERMS.license)) | set(graph.objects(URIRef(source), DCTERMS.license)):
         if isinstance(license, URIRef) and web_url(str(license)):
