@@ -4,9 +4,6 @@ name: DBpedians Pages
 # When ready, replace the smoke page with the generated build/site/ in this workflow.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pages.yml']
 
 permissions: {}
 
