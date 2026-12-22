@@ -10,6 +10,13 @@
 <style>
 body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
 code, li { overflow-wrap: anywhere; }
+.json-source {
+  padding: 1rem; border: 1px solid #d0d7de; border-radius: .4rem;
+  background: #f6f8fa; color: #24292f; font-size: .9rem; white-space: pre-wrap;
+}
+.json-key { color: #0550ae; }
+.json-string { color: #116329; }
+.json-number, .json-literal { color: #6639ba; }
 </style>
 <script type="application/ld+json">${jsonld}</script>
 </head>
@@ -27,6 +34,11 @@ ${images}
 <p><a href="${slug}.ttl">Turtle</a> · <a href="${slug}.jsonld">JSON-LD</a></p>
 ${fields}
 ${links}
+<section aria-labelledby="jsonld-source-heading">
+<h2 id="jsonld-source-heading">JSON-LD source</h2>
+<p>The published graph, not the original profile document.</p>
+<pre class="json-source"><code id="jsonld-source">${jsonld_source}</code></pre>
+</section>
 </article>
 </main>
 </body>

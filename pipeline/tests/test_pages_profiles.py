@@ -2,6 +2,7 @@
 
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,32 @@ from dbpedians.publish.pages_preview import main
 from dbpedians.transform.validator import D
 
 STAMP = "2026-12-22T09:00:00+00:00"
+DESCRIPTION = 'Unicode café & "quotes" \\ line\n</code><mark>long line</mark> ' + "x" * 300
+
+
+class SourceCode(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_code = False
+        self.chunks = []
+        self.tags = []
+        self.classes = set()
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "code" and values.get("id") == "jsonld-source":
+            self.in_code = True
+        elif self.in_code:
+            self.tags.append(tag)
+            self.classes.add(values.get("class"))
+
+    def handle_endtag(self, tag):
+        if tag == "code":
+            self.in_code = False
+
+    def handle_data(self, data):
+        if self.in_code:
+            self.chunks.append(data)
 
 
 def fixture_state(tmp_path):
@@ -35,6 +62,7 @@ def fixture_state(tmp_path):
         graph.add((identity, OWL.sameAs, webid))
         graph.add((identity, FOAF.name, Literal('Zoë 示例 </script><script>')))
         graph.add((identity, DCTERMS.source, URIRef(url)))
+        graph.add((identity, DCTERMS.description, Literal(DESCRIPTION)))
         graph.add((URIRef(canonical(slug).removesuffix("#me") + "/profile.ttl"),
                    PROV.wasDerivedFrom, URIRef(url)))
         record = {"slug": slug, "id": str(identity), "name": "Unbound metadata should never render",
@@ -94,6 +122,28 @@ def test_publishes_only_exact_enabled_profiles_and_safe_graph(tmp_path):
     assert len(list((out / "tests").rglob("*.ttl"))) + len(list((out / "tests").rglob("*.jsonld"))) == 8
     assert not list(out.rglob("crawl-report.json")) and not (out / "data").exists()
     assert not list(out.rglob("profiles.nt"))
+
+
+def test_visible_jsonld_is_highlighted_copyable_and_matches_rdf(tmp_path):
+    registry, checkpoint = fixture_state(tmp_path)
+    out = tmp_path / "site"
+    build(registry, checkpoint, out)
+    page = (out / "id/current.html").read_text(encoding="utf-8")
+    assert re.search(r'<pre class="json-source"><code id="jsonld-source">.*</code></pre>', page, re.S)
+    assert page.index("JSON-LD source</h2>") > page.index("Last validated (UTC)")
+    parser = SourceCode()
+    parser.feed(page)
+    parser.close()
+    assert parser.tags and set(parser.tags) == {"span"}
+    assert {"json-key", "json-string"} <= parser.classes
+    visible = "".join(parser.chunks)
+    sibling = (out / "id/current.jsonld").read_text(encoding="utf-8")
+    embedded = re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1]
+    assert visible == sibling
+    assert json.loads(visible) == json.loads(embedded)
+    graph = Graph().parse(data=visible, format="json-ld")
+    assert (URIRef(canonical("current")), DCTERMS.description, Literal(DESCRIPTION)) in graph
+    assert isomorphic(graph, Graph().parse(out / "id/current.ttl", format="turtle"))
 
 
 def test_corrupt_checkpoint_does_not_replace_site(tmp_path):
