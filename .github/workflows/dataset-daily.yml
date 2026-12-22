@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
+  # A reviewed request marker change on main is an explicit manual crawl.
+  # PRs and ordinary code pushes do not fetch community sources.
+  push:
+    branches: [main]
+    paths: [.github/crawl-request]
 
 permissions:
   contents: write
