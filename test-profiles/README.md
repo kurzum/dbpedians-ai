@@ -1,0 +1,58 @@
+# Profile acceptance tests
+
+[Issue #21](https://github.com/kurzum/dbpedians-ai/issues/21) tracks publication and diagnostics.
+These are fictional inputs, including deliberately invalid documents. Keep them out of
+the community registry, public profile counts, checkpoints and releases.
+
+## Run from the repository root
+
+After the [development install](../CONTRIBUTING.md), run
+
+```sh
+python -m pytest -q -rx pipeline/tests/test_profile_cases.py
+```
+
+The [manifest](manifest.tsv) gives the file, expected username, outcome and diagnostic.
+Each test run creates a temporary registry and empty state. Only the HTTP fetch is
+substituted offline. The normal crawler resolves relative WebIDs, checks the source
+and identity, and builds the projected graph and private report. A bad fixture must
+fail for the intended reason while the rest of the batch succeeds.
+
+| Outcome | Expected behavior |
+| --- | --- |
+| accept | Preserve the name, WebID and correct DBpID. Include Unicode unchanged. |
+| partial | Accept the person. Keep valid values, even on the same predicate. Omit the bad value and identify the affected field to the author. |
+| reject | Report the parser or required identity error. Do not assign unverified data to a person. With no prior snapshot, the stateful crawler reports missing. |
+
+Use the standard parser. If it cannot return a usable graph, report the error and
+continue with other sources. Never repair input with string heuristics or publish
+an incomplete parser buffer. Existing lifecycle tests cover last-good snapshots.
+
+The current context does not define candidateLinks. A JSON-LD processor may discard
+it before producing triples. The removed-term case checks that rdfs:seeAlso survives.
+The mixed-links case checks two values of foaf:homepage. Both data checks are required.
+Only the two private field-warning checks are expected failures while #21 is pending.
+Remove the xfail guard when implemented. Keep raw values out of public diagnostics.
+
+## Live checks
+
+All JSON-LD fixtures reference [the preview context](https://dbpedians-gh.dbpedia.io/v/context.json).
+Check the deployed context independently of the bundled copy now:
+
+```sh
+DBPEDIANS_LIVE_TESTS=1 python -m pytest -q pipeline/tests/test_profile_cases.py::test_published_context
+```
+
+After #21 deploys the manifest-listed inputs under /tests/ on the preview, run:
+
+```sh
+DBPEDIANS_LIVE_TESTS=1 python -m pytest -q -rx pipeline/tests/test_profile_cases.py
+```
+
+Live mode uses the crawler to fetch every listed profile. It checks the response
+type and bytes against the checkout before processing. Run against the deployed
+revision. No local server, production crawl or release is needed.
+
+To add a case, add a fictional file with a relative #me WebID and a unique test slug,
+then one tab-separated row. For partial cases add an explicit assertion about both
+the retained and discarded values in the [test module](../pipeline/tests/test_profile_cases.py).

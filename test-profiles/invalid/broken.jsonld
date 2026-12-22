@@ -1,0 +1,7 @@
+{
+  "@context": "https://dbpedians-gh.dbpedia.io/v/context.json",
+  "@id": "#me",
+  "@type": "Person",
+  "name": "Syntax Demo",
+  "owl:sameAs": "https://dbpedians.dbpedia.org/id/test-syntax#me",
+}

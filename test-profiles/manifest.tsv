@@ -1,0 +1,9 @@
+file	slug	outcome	diagnostic
+valid/minimal.jsonld	test-minimal	accept	-
+valid/unicode.ttl	test-unicode	accept	-
+partial/mixed-links.ttl	test-links	partial	foaf:homepage
+partial/removed-term.jsonld	test-term	partial	candidateLinks
+invalid/broken.jsonld	test-syntax	reject	Expecting property name
+invalid/broken.ttl	test-turtle	reject	invalid RDF syntax
+invalid/no-name.jsonld	test-name	reject	nonempty name
+invalid/wrong-id.ttl	test-identity	reject	Expected one owl:sameAs

@@ -1,0 +1,9 @@
+{
+  "@context": "https://dbpedians-gh.dbpedia.io/v/context.json",
+  "@id": "#me",
+  "@type": "Person",
+  "name": "Term Demo",
+  "owl:sameAs": "https://dbpedians.dbpedia.org/id/test-term#me",
+  "rdfs:seeAlso": "https://example.org/kept",
+  "candidateLinks": ["https://example.org/ignored"]
+}
