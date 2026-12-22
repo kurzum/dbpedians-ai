@@ -11,6 +11,8 @@ class TestPagesPreview(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        self.registry = self.root / "profiles.tsv"
+        self.registry.write_text("slug\tprofile_url\tenabled\tcomment\n", encoding="utf-8")
         self.report = self.root / "crawl-report.json"
         self.output = self.root / "site"
         self.revision = "a" * 64
@@ -19,38 +21,63 @@ class TestPagesPreview(unittest.TestCase):
     def build(self, revision=None):
         return subprocess.run(
             [sys.executable, "-m", "dbpedians.pages_preview",
-             "--public-report", str(self.report), "--revision", revision or self.revision,
+             "--registry", str(self.registry), "--public-report", str(self.report), "--revision", revision or self.revision,
              "--state-revision", self.state, "--run-id", "123", "--output", str(self.output)],
             capture_output=True, text=True,
         )
 
-    def test_build_only_uses_public_aggregates_and_timestamps(self):
-        self.report.write_text(json.dumps({"stateful": True, "profiles": [
-            {"slug": "PRIVATE-SLUG", "source": "https://example.test/hidden",
-             "reason": "PRIVATE-ERROR", "resolved_source": "PRIVATE-URL", "status": "stale",
-             "checked_at": "2026-12-22T10:30:00+01:00", "last_validated_at": "2026-12-21T16:00:00+00:00"},
-            {"status": "missing", "checked_at": "2026-12-22T08:30:00+00:00"},
-            {"status": "valid", "checked_at": "2026-12-22T08:45:00+00:00",
-             "last_validated_at": "2026-12-22T08:45:00+00:00", "raw": "PRIVATE-RAW"},
-        ]}), encoding="utf-8")
+    def test_reconciles_registered_profiles_with_the_public_snapshot(self):
+        names = ["valid", "stale", "missing", "invalid", "changed", "disabled", "http", "secret", "fragment"]
+        with self.registry.open("a", encoding="utf-8") as f:
+            for name in names:
+                url = f"https://example.test/{name}&suffix"
+                if name == "http":
+                    url = "http://example.test/no-link"
+                if name == "secret":
+                    url = "https://example.test/profile?token=PRIVATE-TOKEN"
+                if name == "fragment":
+                    url = "https://example.test/profile#PRIVATE-FRAGMENT"
+                f.write(f"{name}\t{url}\t{str(name != 'disabled').lower()}\tPRIVATE-COMMENT\n")
+        rows = [
+            {"slug": name, "source": f"https://example.test/{name}&suffix",
+             "reason": "PRIVATE-ERROR", "resolved_source": "PRIVATE-URL", "status": name,
+             "checked_at": "2026-12-22T10:30:00+01:00", "last_validated_at": "2026-12-21T16:00:00+00:00"}
+            for name in ["valid", "stale", "missing", "invalid"]
+        ]
+        rows += [
+            {"slug": "changed", "source": "https://example.test/old", "status": "stale",
+             "checked_at": "2001-01-01T00:00:00Z"},
+            {"slug": "disabled", "source": "https://example.test/disabled&suffix", "status": "valid",
+             "checked_at": "2001-01-01T00:00:00Z"},
+            {"slug": "PRIVATE-SLUG", "source": "https://example.test/hidden", "status": "stale",
+             "raw": "PRIVATE-RAW"},
+        ]
+        self.report.write_text(json.dumps({"stateful": True, "profiles": rows}), encoding="utf-8")
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([x.name for x in self.output.iterdir()], ["index.html"])
         doc = (self.output / "index.html").read_text(encoding="utf-8")
-        for marker in (self.revision, self.state, "2026-12-22T09:30:00Z", "2026-12-22T08:45:00Z",
-                       "Stale (last-good data): 1", "Valid: 1", "Missing: 1", "3 registry entries",
-                       f"/blob/{self.revision}/profiles.tsv", "/releases/latest", "/actions/runs/123"):
+        self.assertEqual(doc.count('<th scope="row">'), 9)
+        self.assertLess(doc.index("<h2>Profile processing"), doc.index("<h2>Resources"))
+        self.assertLess(doc.index("<h2>Resources"), doc.index("<h2>Build and data"))
+        for marker in (self.revision, self.state, "2026-12-22T09:30:00Z", "2026-12-21T16:00:00Z",
+                       "Stale (last-good data)", ">Valid</td>", ">Missing</td>", ">Invalid</td>",
+                       ">changed</th><td>Pending</td>", ">disabled</th><td>Disabled</td>",
+                       "9 registered profiles", "Temporary development dashboard",
+                       "Valid: 1", "Stale (last-good data): 1", "Pending: 4",
+                       "Latest source check in this snapshot (UTC)</dt><dd>2026-12-22T09:30:00Z",
+                       "Latest successful source retrieval in this snapshot (UTC)</dt><dd>2026-12-21T16:00:00Z",
+                       "/releases/latest", "/actions/runs/123", "/valid&amp;suffix"):
             self.assertIn(marker, doc)
         self.assertIn(f'href="https://github.com/kurzum/dbpedians-ai/blob/{self.state}/crawl-report.json"', doc)
-        self.assertIn("an earlier registry or code revision", doc)
-        for marker in ("PRIVATE", "example.test", "data/profiles.ttl", "profiles.nt.gz"):
+        for marker in ("PRIVATE", "example.test/old", "2001-01-01", "http://example.test", "https://example.test/profile?", "data/profiles.ttl"):
             self.assertNotIn(marker, doc)
 
     def test_empty_snapshot_has_unknown_times(self):
         self.report.write_text('{"stateful":true,"profiles":[]}', encoding="utf-8")
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("0 registry entries", (self.output / "index.html").read_text())
+        self.assertIn("0 registered profiles", (self.output / "index.html").read_text())
 
     def test_rejects_bad_input_without_replacing_site(self):
         self.output.mkdir()

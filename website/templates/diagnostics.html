@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DBpedians KG · Preview</title>
 <style>
-body { max-width: 46rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
+body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #bbb; }
 dt { margin-top: .6rem; font-weight: 600; }
 dd { margin-inline-start: 0; overflow-wrap: anywhere; }
 </style>
@@ -13,20 +16,19 @@ dd { margin-inline-start: 0; overflow-wrap: anywhere; }
 <body>
 <main>
 <h1>DBpedians KG</h1>
-<p>Development preview for a reference project in knowledge graph maintenance.</p>
-<h2>Build and data</h2>
-<dl>
-<dt>Website built (UTC)</dt><dd>${build_time}</dd>
-<dt>Source revision</dt><dd><a href="${repo}/commit/${revision}"><code>${revision}</code></a></dd>
-<dt>Crawl state revision</dt><dd><a href="${repo}/tree/${state_revision}"><code>${state_revision}</code></a></dd>
-<dt>Latest source check in this snapshot (UTC)</dt><dd>${last_check}</dd>
-<dt>Latest successful source retrieval in this snapshot (UTC)</dt><dd>${last_data}</dd>
-</dl>
+<p>Temporary development dashboard</p>
 <h2>Profile processing</h2>
-<p>${row_count} registry entries in the crawl snapshot. This snapshot was built separately from
-the website, so its counts and timestamps may reflect an earlier registry or code revision.</p>
+<p>${row_count} registered profiles. The website and crawl snapshot are built separately.
+Pending means no matching result is available for this registration in the pinned snapshot.</p>
+<p>${status_summary}</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th scope="col">Profile</th><th scope="col">Status</th><th scope="col">Source</th>
+<th scope="col">Last checked (UTC)</th><th scope="col">Last validated (UTC)</th></tr></thead>
+<tbody>${profile_table}</tbody>
+</table>
+</div>
 <p><a href="${repo}/blob/${state_revision}/crawl-report.json">Public crawl report for this snapshot</a></p>
-<ul>${status}</ul>
 <h2>Resources</h2>
 <ul>
 <li><a href="${repo}">Repository and contributor guide</a></li>
@@ -36,6 +38,14 @@ the website, so its counts and timestamps may reflect an earlier registry or cod
 <li><a href="${run_url}">Pages build and deployment</a></li>
 <li><a href="${repo}/actions/workflows/dataset-daily.yml">Daily dataset workflow</a></li>
 </ul>
+<h2>Build and data</h2>
+<dl>
+<dt>Website built (UTC)</dt><dd>${build_time}</dd>
+<dt>Source revision</dt><dd><a href="${repo}/commit/${revision}"><code>${revision}</code></a></dd>
+<dt>Crawl state revision</dt><dd><a href="${repo}/tree/${state_revision}"><code>${state_revision}</code></a></dd>
+<dt>Latest source check in this snapshot (UTC)</dt><dd>${last_check}</dd>
+<dt>Latest successful source retrieval in this snapshot (UTC)</dt><dd>${last_data}</dd>
+</dl>
 </main>
 </body>
 </html>
