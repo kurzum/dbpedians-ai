@@ -7,6 +7,7 @@
     "schema": "https://schema.org/",
     "xsd": "http://www.w3.org/2001/XMLSchema#",
     "dct": "http://purl.org/dc/terms/",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
     "Person": "foaf:Person",
     "DBpedian": "dbo:DBpedian",
     "PersonalProfileDocument": "foaf:PersonalProfileDocument",
@@ -48,22 +49,9 @@
       "@id": "dct:license",
       "@type": "@id"
     },
-    "candidateLinks": {
-      "@id": "dbpedians:candidateLinks",
-      "@type": "@id"
-    },
-    "dbpedians:candidateLinks": {
-      "@id": "dbpedians:candidateLinks",
-      "@type": "@id"
-    },
-    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
     "rdfs:seeAlso": {
       "@id": "rdfs:seeAlso",
       "@type": "@id"
-    },
-    "dbpedians:dbpediaCanUseMyEmailToContactMe": {
-      "@id": "dbpedians:dbpediaCanUseMyEmailToContactMe",
-      "@type": "xsd:boolean"
     }
   }
 }
