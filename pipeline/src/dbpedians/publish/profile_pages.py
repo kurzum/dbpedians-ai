@@ -1,9 +1,9 @@
 """Publish public profile files from verified last-good projections, not from a crawl."""
 
+import re
 from collections import defaultdict
 from datetime import datetime, timezone
 from html import escape
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from rdflib import RDF, URIRef
@@ -16,6 +16,24 @@ from ..transform.export import D, LINKS, OUTPUT, account_label
 from .site import PLURALS
 
 SUFFIXES = ("html", "ttl", "jsonld")
+
+_JSON_STRING = r'"(?:[^"\\]|\\.)*"'
+_JSON_TOKEN = re.compile(
+    rf'(?P<key>{_JSON_STRING}(?=\s*:))|(?P<string>{_JSON_STRING})'
+    r'|(?P<number>-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)'
+    r'|(?P<literal>true|false|null)'
+)
+
+
+def highlighted_json(jsonld):
+    """Preserve the serialized JSON as selectable text; escape before adding markup."""
+    parts, position = [], 0
+    for token in _JSON_TOKEN.finditer(jsonld):
+        parts.append(escape(jsonld[position:token.start()]))
+        parts.append(f'<span class="json-{token.lastgroup}">{escape(token[0])}</span>')
+        position = token.end()
+    parts.append(escape(jsonld[position:]))
+    return "".join(parts)
 
 
 def safe_source(url):
@@ -114,7 +132,7 @@ def profile_html(entry, graph, jsonld, status, last_validated):
         slug=escape(entry.slug), source=sources, summary=escape(" ".join(text(DCTERMS.description))),
         stale='<p role="status">Last-good data from the published crawl snapshot.</p>' if status == "stale" else "",
         last_validated=instant, images=f"<p>{images}</p>" if images else "",
-        fields=fields, links=links, jsonld=embedded,
+        fields=fields, links=links, jsonld=embedded, jsonld_source=highlighted_json(jsonld),
     ) + "\n"
 
 
