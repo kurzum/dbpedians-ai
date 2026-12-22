@@ -118,6 +118,7 @@ jobs:
           if-no-files-found: error
   replay:
     needs: seed
+    if: always() && needs.seed.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
