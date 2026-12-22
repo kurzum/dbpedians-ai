@@ -7,8 +7,16 @@ on:
     paths:
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
-      - pipeline/tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/vocabulary.py
+      - pipeline/src/dbpedians/extract/registry.py
+      - pipeline/src/dbpedians/extract/rdfio.py
+      - pipeline/pyproject.toml
+      - pipeline/setup.py
+      - vocabulary/**
+      - examples/profiles/**
+      - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/vocabulary/**
       - pipeline/src/dbpedians/assets.py
       - profiles.tsv
       - README.md
@@ -18,8 +26,16 @@ on:
     paths:
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
-      - pipeline/tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/vocabulary.py
+      - pipeline/src/dbpedians/extract/registry.py
+      - pipeline/src/dbpedians/extract/rdfio.py
+      - pipeline/pyproject.toml
+      - pipeline/setup.py
+      - vocabulary/**
+      - examples/profiles/**
+      - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/vocabulary/**
       - pipeline/src/dbpedians/assets.py
       - profiles.tsv
       - README.md
@@ -62,21 +78,25 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - name: Test preview build
-        run: PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/tests -p test_pages_preview.py
+      - run: python -m pip install './pipeline[shacl]'
+      - name: Test preview, vocabulary and SHACL
+        run: python -m unittest discover -s pipeline/tests -p 'test_pages_*.py'
       - name: Build from existing public state
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          PYTHONPATH=pipeline/src python -m dbpedians.publish.pages_preview \
+          python -m dbpedians.publish.pages_preview \
             --public-report build/public-state/crawl-report.json \
             --revision "$EXPECTED_SHA" \
             --state-revision "$(git -C build/public-state rev-parse HEAD)" \
             --run-id "$GITHUB_RUN_ID" \
             --output build/site
-          test "$(find build/site -mindepth 1 -print)" = "build/site/index.html"
+          # Only the dashboard plus the generated vocabulary pages and their exact sources.
+          diff -u <(printf '%s\n' index.html v v/context.json v/dbpedians.html v/dbpedians.ttl \
+            v/index.html v/shapes.html v/shapes.ttl) \
+            <(find build/site -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

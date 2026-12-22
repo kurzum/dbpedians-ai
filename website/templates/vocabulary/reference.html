@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · DBpedians KG</title>
+<link rel="alternate" href="${raw_file}" type="text/turtle">
+<style>
+body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: .5rem; border-bottom: 1px solid #bbb; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">Vocabulary</a> · <a href="../">DBpedians dashboard</a></p>
+<h1>${title}</h1>
+<p>Generated from the <a href="${raw_file}" type="text/turtle">published Turtle source</a>.</p>
+${body}
+</main>
+</body>
+</html>

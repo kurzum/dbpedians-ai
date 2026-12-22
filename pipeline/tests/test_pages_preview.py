@@ -55,11 +55,14 @@ class TestPagesPreview(unittest.TestCase):
         self.report.write_text(json.dumps({"stateful": True, "profiles": rows}), encoding="utf-8")
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([x.name for x in self.output.iterdir()], ["index.html"])
+        self.assertEqual({x.name for x in self.output.iterdir()}, {"index.html", "v"})
         doc = (self.output / "index.html").read_text(encoding="utf-8")
         self.assertEqual(doc.count('<th scope="row">'), 9)
         self.assertLess(doc.index("<h2>Profile processing"), doc.index("<h2>Resources"))
+        self.assertLess(doc.index("<h2>Vocabulary"), doc.index("<h2>Resources"))
         self.assertLess(doc.index("<h2>Resources"), doc.index("<h2>Build and data"))
+        for href in ("v/", "v/dbpedians.html", "v/dbpedians.ttl", "v/context.json", "v/shapes.html", "v/shapes.ttl"):
+            self.assertIn(f'href="{href}"', doc)
         for marker in (self.revision, self.state, "2026-12-22T09:30:00Z", "2026-12-21T16:00:00Z",
                        "Stale (last-good data)", ">Valid</td>", ">Missing</td>", ">Invalid</td>",
                        ">changed</th><td>Pending</td>", ">disabled</th><td>Disabled</td>",

@@ -14,7 +14,7 @@ class BuildWithResources(build_py):
         destination = Path(self.build_lib) / "dbpedians" / "resources"
         for pattern in (
             "vocabulary/*.ttl", "vocabulary/context.json", "website/css/*.css", "website/js/*.js",
-            "website/templates/*.html", "linked-data/templates/*.html", "refinement/rules/*.json",
+            "website/templates/*.html", "website/templates/vocabulary/*.html", "linked-data/templates/*.html", "refinement/rules/*.json",
             "examples/profiles/*.jsonld", "examples/profiles/*.ttl", "examples/profiles/profiles.tsv",
             "examples/sparql/*.rq",
         ):
