@@ -257,9 +257,23 @@ jobs:
           api="/repos/$GITHUB_REPOSITORY/actions"
           before="$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
           jq -e --arg name "$expected" --argjson id "$ARTIFACT_ID" '[.artifacts[] | select(.id == $id and .name == $name)] | length == 1' <<< "$before" >/dev/null
+          expected_ids="$(jq -c --argjson id "$ARTIFACT_ID" '[.artifacts[].id] | map(select(. != $id)) | sort' <<< "$before")"
           gh api --method DELETE "$api/artifacts/$ARTIFACT_ID"
-          after="$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
-          jq -e --argjson id "$ARTIFACT_ID" --argjson after "$after" '([.artifacts[].id] | map(select(. != $id)) | sort) == ([$after.artifacts[].id] | sort)' <<< "$before" >/dev/null
+          # The artifacts list can lag the successful delete. Retry reads only,
+          # never the deletion, and require the exact expected sibling ID set.
+          matched=false
+          for attempt in 1 2 3 4 5; do
+            actual_ids=unavailable
+            if after="$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100")" &&
+               actual_ids="$(jq -ce '[.artifacts[].id] | sort' <<< "$after")" &&
+               [[ "$actual_ids" == "$expected_ids" ]]; then
+              matched=true
+              break
+            fi
+            if [[ "$attempt" != 5 ]]; then sleep 2; fi
+          done
+          printf 'Expected sibling IDs: %s; observed: %s\n' "$expected_ids" "$actual_ids" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$matched" = true
           echo "Deleted fictional consent proof artifact $ARTIFACT_ID; other artifacts unchanged." >> "$GITHUB_STEP_SUMMARY"
   withdraw:
     if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'delete-')
