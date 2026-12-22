@@ -159,7 +159,14 @@ def crawl(args, *, retrieve=None, policy=None, raw_store=None, approved_slugs=No
     total = sum(row["status"] == "invalid" for row in result)
     write_report(report, result, len(accepted), total, stateful=state_path is not None,
                  public=args.public_status)
-    if state_path and any(row["status"] in {"stale", "missing"} for row in result) and not any(
+    # A fixture storage-policy withdrawal must remove prior output even if
+    # every source now lacks a valid projection. Ordinary production retains
+    # its existing all-source-failure safety gate; real raw retention is OFF.
+    withdrew = policy is not None and (any(
+        any(check["id"] == "storage.opt_in" and check["outcome"] == "fail"
+            for check in row.get("checks", [])) for row in result
+    ) or bool(set(previous) - {entry.slug for entry in entries if entry.enabled}))
+    if state_path and not withdrew and any(row["status"] in {"stale", "missing"} for row in result) and not any(
             row["status"] == "valid" for row in result):
         print("No enabled source validated; last dataset and source state kept.", file=sys.stderr)
         return 1

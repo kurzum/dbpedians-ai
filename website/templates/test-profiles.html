@@ -19,6 +19,17 @@ None of these profiles is in the community directory, crawl checkpoint, or datas
 <thead><tr><th>Fictional source file</th><th>Expected</th><th>Observed</th><th>Check</th></tr></thead>
 <tbody>${rows}</tbody>
 </table>
+<h2 id="storage-consent">Fictional storage opt-in checks</h2>
+<p>Prototype only. Real raw retention remains disabled. These checks use the verified source WebID
+and explicit RDF boolean storage permission before creating local removable fixture snapshots.
+Links below point to authored fictional source code, not stored raw artifacts. No source values
+or private parser errors are rendered in this table.</p>
+<p><a href="https://github.com/kurzum/dbpedians-ai/blob/main/docs/storage-consent.md">Proposed storage and withdrawal notice</a> ·
+<a href="../v/shapes.html">Source consent SHACL</a></p>
+<table>
+<thead><tr><th>Fictional case</th><th>Expected storage</th><th>Actual storage</th><th>Projection status</th><th>Check and action</th><th>Result</th></tr></thead>
+<tbody>${consent_rows}</tbody>
+</table>
 </main>
 </body>
 </html>

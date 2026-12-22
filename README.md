@@ -25,6 +25,8 @@ GitHub Actions checks the sources daily and publishes a new data version only wh
 2. Host your profile at a public HTTPS file URL, for example `https://example.org/profile.jsonld`. Give the person a WebID anchored in that file, for example `https://example.org/profile.jsonld#me`. Link it with exactly one DBpID `owl:sameAs`: `https://dbpedians.dbpedia.org/id/<keycloak-username>#me`. The **DBpedia Keycloak sign-in username**, not your GitHub handle or display name, supplies the official URI path.
 3. Open a [profile request](https://github.com/kurzum/dbpedians-ai/issues/new?template=profile-request.yml) with your **Keycloak username** and **FOAF file URL** (without `#me`). Issues are public; submit only those two fields. You can also send them privately to a maintainer. Only publish FOAF details you are comfortable having redistributed.
 
+Raw profile retention is not enabled for real contributors. See the [proposed storage opt-in and withdrawal notice](docs/storage-consent.md) and [fictional opt-in checks](https://dbpedians.dbpedia.org/tests/#storage-consent).
+
 ## Linking your DBpedians profile
 
 ### Required identity link

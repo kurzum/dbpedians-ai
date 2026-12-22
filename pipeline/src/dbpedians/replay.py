@@ -13,7 +13,7 @@ from .extract.registry import Entry
 from .extract.snapshots import Snapshot, SnapshotStore
 from .publish.profile_pages import publish_profiles
 from .publish.report import write_report
-from .publish.test_profiles import TEST_BASE, test_inputs
+from .publish.test_profiles import TEST_BASE, test_inputs, consent_manifest, consent_inputs
 from .transform.export import export_person
 
 
@@ -22,15 +22,18 @@ def deny(_entry, _graph, _person):
     return False
 
 
-def fixture_registry(assets):
+def fixture_registry(assets, *, consent=False):
     # Replay consults the registry only, not the original fixture documents.
-    with (assets / "test-profiles" / "manifest.tsv").open(encoding="utf-8") as file:
-        rows = list(csv.DictReader(file, delimiter="\t"))
+    if consent:
+        rows = consent_manifest(assets / "test-profiles")
+    else:
+        with (assets / "test-profiles" / "manifest.tsv").open(encoding="utf-8") as file:
+            rows = list(csv.DictReader(file, delimiter="\t"))
     return [Entry(row["slug"], TEST_BASE + row["file"], True) for row in rows]
 
 
-def fixture_transport(assets):
-    _, sources = test_inputs(assets / "test-profiles")
+def fixture_transport(assets, *, consent=False):
+    _, sources = (consent_inputs if consent else test_inputs)(assets / "test-profiles")
     def fetch_fixture(url):
         body, media = sources[url]
         return body, url, media
@@ -96,6 +99,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("seed", "replay", "delete"))
     parser.add_argument("--store", type=Path, required=True)
+    parser.add_argument("--consent-fixtures", action="store_true", help="Use the actual opt-in policy on fictional consent scenarios")
     parser.add_argument("--downloaded", action="store_true", help="Adopt a directory of known fictional artifact downloads")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--previous-state", type=Path, help="Permitted last-good fixture state for an explicit fetch")
@@ -104,7 +108,7 @@ def main():
     args = parser.parse_args()
     from .assets import default_assets
     assets = default_assets()
-    entries = fixture_registry(assets)
+    entries = fixture_registry(assets, consent=args.consent_fixtures)
     allow = set(args.allow)
     withdraw = set(args.withdraw)
     if (len(allow) != len(args.allow) or len(withdraw) != len(args.withdraw) or allow & withdraw
@@ -122,10 +126,16 @@ def main():
     if not args.out:
         parser.error("Use --out")
     # The fixture allowlist is intentionally not a production consent vocabulary.
-    entries = [e for e in entries if e.slug in allow or e.slug in withdraw or e.slug == "test-links"]
+    entries = [e for e in entries if e.slug in allow or e.slug in withdraw
+               or (not args.consent_fixtures and e.slug == "test-links")]
+    if args.consent_fixtures:
+        from .transform.consent import consent_to_store
+        policy = consent_to_store
+    else:
+        policy = lambda e, *_: e.slug in allow
     project(entries, store, args.out, context_from(assets),
-            retrieve=fixture_transport(assets) if args.action == "seed" else None,
-            approved_slugs=allow, eligible=lambda e, *_: e.slug in allow, previous_state=args.previous_state)
+            retrieve=fixture_transport(assets, consent=args.consent_fixtures) if args.action == "seed" else None,
+            approved_slugs=allow, eligible=policy, previous_state=args.previous_state)
 
 
 if __name__ == "__main__":

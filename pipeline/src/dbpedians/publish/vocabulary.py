@@ -70,16 +70,20 @@ def shapes_html(graph):
             path = graph.value(prop, SH.path)
             rows.append(f"<tr><th scope=\"row\">{compact(graph, path)}</th>"
                         f"<td>{constraints(graph, prop, {SH.path})}</td></tr>")
+        focus = ("Explicit verified source WebID (no implicit target)" if str(shape).endswith("#SourceStorageConsentShape")
+                 else f"Target class: {targets or 'Not specified'}")
         sections.append(
-            f"<h2>{compact(graph, shape)}</h2><p>Target class: {targets or 'Not specified'}</p>"
+            f"<h2>{compact(graph, shape)}</h2><p>{focus}</p>"
             f"<p>Node constraints: {constraints(graph, shape, {SH.targetClass, SH.property})}</p>"
             "<table><thead><tr><th>Property path</th><th>Constraints</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>"
         )
     return (
-        "Published graph SHACL shapes",
-        "<p>These shapes check the projected DBpedians graph. The crawler separately checks "
-        "source-profile reachability, parsing and the required identity link.</p>" + "".join(sections),
+        "Source and published graph SHACL shapes",
+        "<p>The published shape checks projected DBpedians RDF. The source storage consent shape "
+        "must be evaluated separately on the verified source WebID as its explicit focus node; it is "
+        "a fictional prototype and does not enable real raw retention. The crawler separately checks "
+        "source reachability, parsing and identity.</p>" + "".join(sections),
     )
 
 

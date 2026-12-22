@@ -56,3 +56,25 @@ revision. No local server, production crawl or release is needed.
 To add a case, add a fictional file with a relative #me WebID and a unique test slug,
 then one tab-separated row. For partial cases add an explicit assertion about both
 the retained and discarded values in the [test module](../pipeline/tests/test_profile_cases.py).
+
+
+## Fictional storage opt-in (M5)
+
+The separate [consent manifest](consent.tsv) reuses the relevant original
+fixtures and adds explicit opt-in, denial, P1 and P2 cases. The
+[proposed notice](../docs/storage-consent.md) explains the retention scope.
+The [fictional test page](https://dbpedians.dbpedia.org/tests/#storage-consent)
+shows safe observed outcomes; links point to authored fixture files in Git,
+not downloaded raw artifact copies. Real raw retention remains disabled.
+
+To exercise the actual policy in the fixture replay CLI without making any
+network requests or publishing a release:
+
+```sh
+python -m dbpedians.replay seed --consent-fixtures --store build/consent-raw --out build/consent-seed --allow test-opt-true-jsonld test-opt-true-turtle test-opt-false
+python -m dbpedians.replay replay --consent-fixtures --store build/consent-raw --out build/consent-replay --allow test-opt-true-jsonld test-opt-true-turtle test-opt-false
+python -m pytest -q pipeline/tests/test_profile_cases.py -k storage_opt_in
+```
+
+The previous M4.5 two-source transport demonstration remains a separate
+fictional fixture policy stub; it is not evidence of actual author consent.

@@ -1,6 +1,8 @@
 """Parse supported RDF formats without implicit network access."""
 import json
 import logging
+import warnings as python_warnings
+import rdflib
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -66,7 +68,8 @@ def check_removed_term(document, warnings, inherited=None):
             check_removed_term(value, warnings, terms)
 
 
-def parse(data: bytes, source: str, media: str, context: dict, *, warnings: list | None = None) -> Graph:
+def parse(data: bytes, source: str, media: str, context: dict, *, warnings: list | None = None,
+          preserve_literal_spelling=False) -> Graph:
     media = media.partition(";")[0].strip().lower()
     suffix = Path(urlsplit(source).path).suffix.lower()
     fmt = FORMATS.get(media)
@@ -88,8 +91,16 @@ def parse(data: bytes, source: str, media: str, context: dict, *, warnings: list
     # codes. Keep parser exceptions for maintainer preflight, not log payloads.
     logger = logging.getLogger("rdflib")
     old_level = logger.level
+    old_normalize = rdflib.NORMALIZE_LITERALS
     logger.setLevel(logging.CRITICAL + 1)
+    if preserve_literal_spelling:
+        rdflib.NORMALIZE_LITERALS = False
     try:
-        return Graph().parse(data=data, format=fmt, publicID=source)
+        # RDFLib UserWarnings can include rejected literal/IRI values verbatim.
+        # The profile processor reports only stable safe codes.
+        with python_warnings.catch_warnings():
+            python_warnings.simplefilter("ignore", UserWarning)
+            return Graph().parse(data=data, format=fmt, publicID=source)
     finally:
+        rdflib.NORMALIZE_LITERALS = old_normalize
         logger.setLevel(old_level)

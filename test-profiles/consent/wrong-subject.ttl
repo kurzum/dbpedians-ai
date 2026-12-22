@@ -1,0 +1,9 @@
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dbpedians: <https://dbpedians.dbpedia.org/v/dbpedians.ttl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<#me> a foaf:Person ;
+    owl:sameAs <https://dbpedians.dbpedia.org/id/test-opt-wrong-subject#me> ;
+    foaf:name "Fictional Opt-In" .
+<#other> dbpedians:consentToStoreAndProcess true .
