@@ -16,7 +16,7 @@ from rdflib.compare import isomorphic
 from rdflib.namespace import DCTERMS, FOAF, OWL, RDFS, SH
 
 from dbpedians import cli
-from dbpedians.extract.rdfio import CANONICAL_CONTEXT, LEGACY_CONTEXTS, RETIRED_PREVIEW_CONTEXT, parse
+from dbpedians.extract.rdfio import CANONICAL_CONTEXT, parse
 from dbpedians.transform.validator import D, validate_source
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,10 +39,10 @@ class VocabularyTests(unittest.TestCase):
 
     def parse_profile(self, context, **fields):
         raw = json.dumps({"@context": context, **self.profile, **fields}).encode()
-        with patch("urllib.request.urlopen", side_effect=AssertionError("Unexpected context fetch")):
+        with patch("rdflib.parser._urlopen", side_effect=AssertionError("Unexpected context fetch")):
             return parse(raw, SOURCE, "application/ld+json", self.context)
 
-    def test_context_aliases_are_offline_and_common_expansion_matches(self):
+    def test_canonical_context_is_offline_and_matches_inline_expansion(self):
         clean = self.parse_profile(self.context)
         expected = Graph()
         expected.add((PERSON, RDF.type, FOAF.Person))
@@ -50,35 +50,35 @@ class VocabularyTests(unittest.TestCase):
         expected.add((PERSON, OWL.sameAs, DBPID))
         expected.add((PERSON, RDFS.seeAlso, URIRef("https://example.test/more")))
         self.assertTrue(isomorphic(clean, expected))
-        for url in (CANONICAL_CONTEXT, RETIRED_PREVIEW_CONTEXT, *sorted(LEGACY_CONTEXTS)):
-            with self.subTest(url=url):
-                graph = self.parse_profile(url)
-                self.assertTrue(isomorphic(clean, graph))
-                self.assertEqual(validate_source(graph, "modern", SOURCE, SOURCE), PERSON)
+        graph = self.parse_profile(CANONICAL_CONTEXT)
+        self.assertTrue(isomorphic(clean, graph))
+        self.assertEqual(validate_source(graph, "modern", SOURCE, SOURCE), PERSON)
 
-    def test_legacy_coercions_do_not_leak_into_new_context(self):
-        values = {
-            "candidateLinks": "https://example.test/legacy",
+        extended = self.parse_profile([CANONICAL_CONTEXT, {"label": "rdfs:label"}], label="Inline")
+        self.assertIn((PERSON, RDFS.label, Literal("Inline")), extended)
+
+    def test_unsupported_context_urls_and_imports_are_never_loaded(self):
+        for context in ("https://example.test/context.json", "/context.json",
+                        CANONICAL_CONTEXT.removesuffix("/v/context.json") + "/context.json",
+                        [CANONICAL_CONTEXT, "https://example.test/context.json"]):
+            with self.subTest(context=context):
+                with self.assertRaisesRegex(ValueError, "Unsupported remote JSON-LD context; use "):
+                    self.parse_profile(context)
+        with self.assertRaisesRegex(ValueError, "context imports are not supported"):
+            self.parse_profile({"@import": CANONICAL_CONTEXT})
+
+    def test_canonical_context_does_not_inject_retired_coercions(self):
+        graph = self.parse_profile(CANONICAL_CONTEXT, **{
+            "candidateLinks": "https://example.test/unmapped",
             "dbpedians:candidateLinks": "https://example.test/qualified",
             "dbpedians:dbpediaCanUseMyEmailToContactMe": "true",
-        }
-        candidate = URIRef("https://example.test/legacy")
-        qualified = URIRef("https://example.test/qualified")
-        opt_in = Literal(True)
-        for url in LEGACY_CONTEXTS:
-            graph = self.parse_profile(url, **values)
-            self.assertIn((PERSON, D.candidateLinks, candidate), graph)
-            self.assertIn((PERSON, D.candidateLinks, qualified), graph)
-            self.assertIn((PERSON, D.dbpediaCanUseMyEmailToContactMe, opt_in), graph)
-        new = self.parse_profile(CANONICAL_CONTEXT, **values)
-        self.assertNotIn((PERSON, D.candidateLinks, candidate), new)
-        self.assertNotIn((PERSON, D.candidateLinks, qualified), new)
-        self.assertNotIn((PERSON, D.dbpediaCanUseMyEmailToContactMe, opt_in), new)
-        self.assertNotIn("candidateLinks", self.context)
-        self.assertNotIn("dbpedians:candidateLinks", self.context)
-        self.assertNotIn("dbpedians:dbpediaCanUseMyEmailToContactMe", self.context)
+        })
+        self.assertEqual(set(graph.objects(PERSON, D.candidateLinks)), {Literal("https://example.test/qualified")})
+        self.assertEqual(set(graph.objects(PERSON, D.dbpediaCanUseMyEmailToContactMe)), {Literal("true")})
+        for term in ("candidateLinks", "dbpedians:candidateLinks", "dbpedians:dbpediaCanUseMyEmailToContactMe"):
+            self.assertNotIn(term, self.context)
 
-    def test_preview_http_sources_and_generated_documentation(self):
+    def test_pages_http_sources_and_generated_documentation(self):
         report = self.root / "crawl-report.json"
         report.write_text('{"stateful":true,"profiles":[]}', encoding="utf-8")
         out = self.root / "site"
@@ -122,6 +122,9 @@ class VocabularyTests(unittest.TestCase):
         self.assertIn(b"foaf:name", observed["/v/shapes.html"])
         self.assertIn(b"sh:minCount", observed["/v/shapes.html"])
         self.assertIn(b"Vocabulary overview", observed["/"])
+        self.assertIn("DBpedians KG · Development dashboard", observed["/"].decode("utf-8"))
+        self.assertIn(b"only supported remote JSON-LD context", observed["/v/"])
+        self.assertNotIn(b"preview host", observed["/v/"])
 
     def test_crawler_outputs_a_conforming_graph_and_shacl_rejects_a_typed_invalid_node(self):
         profile = self.root / "modern.jsonld"

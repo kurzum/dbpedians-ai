@@ -13,40 +13,26 @@ FORMATS = {
 }
 SUFFIXES = {".jsonld": "json-ld", ".json": "json-ld", ".ttl": "turtle", ".nt": "nt", ".rdf": "xml", ".xml": "xml"}
 CANONICAL_CONTEXT = "https://dbpedians.dbpedia.org/v/context.json"
-# Previously published preview URL; resolve offline for existing profiles only.
-RETIRED_PREVIEW_CONTEXT = "https://dbpedians-gh.dbpedia.io/v/context.json"
-LEGACY_CONTEXTS = {
-    "https://dbpedians.dbpedia.org/context.json",
-    "https://kurzum.github.io/dbpedians/context.json",
-}
-CONTEXTS = LEGACY_CONTEXTS | {CANONICAL_CONTEXT, RETIRED_PREVIEW_CONTEXT}
-# These old URL-only coercions are not part of the clean published context.
-# Retain the expansion previously used for already-registered profiles.
-LEGACY_TERMS = {
-    "candidateLinks": {"@id": "dbpedians:candidateLinks", "@type": "@id"},
-    "dbpedians:candidateLinks": {"@id": "dbpedians:candidateLinks", "@type": "@id"},
-    "dbpedians:dbpediaCanUseMyEmailToContactMe": {
-        "@id": "dbpedians:dbpediaCanUseMyEmailToContactMe", "@type": "xsd:boolean",
-    },
-}
 
 
 def inline_contexts(document, context):
+    """Use only the bundled canonical context or self-contained inline contexts."""
     if isinstance(document, list):
         return [inline_contexts(x, context) for x in document]
     if not isinstance(document, dict):
         return document
+
     def resolve(value):
         if isinstance(value, str):
-            if value not in CONTEXTS:
-                raise ValueError("Unsupported remote JSON-LD context; embed it instead")
-            bundled = {**context, **LEGACY_TERMS} if value in LEGACY_CONTEXTS else context
-            return inline_contexts(bundled, {})
+            if value != CANONICAL_CONTEXT:
+                raise ValueError(f"Unsupported remote JSON-LD context; use {CANONICAL_CONTEXT} "
+                                 "or embed a self-contained inline context")
+            return inline_contexts(context, {})
         if isinstance(value, list):
             return [resolve(item) for item in value]
         return inline_contexts(value, context)
     if "@import" in document:
-        raise ValueError("JSON-LD context imports are not supported")
+        raise ValueError("JSON-LD context imports are not supported; embed a self-contained inline context")
     return {k: resolve(v) if k == "@context" else inline_contexts(v, context)
             for k, v in document.items()}
 

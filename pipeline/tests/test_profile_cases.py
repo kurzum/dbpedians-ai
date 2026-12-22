@@ -13,7 +13,7 @@ from rdflib.namespace import FOAF, OWL, PROV, RDFS
 
 from dbpedians import cli
 from dbpedians.extract.crawler import fetch
-from dbpedians.extract.rdfio import CANONICAL_CONTEXT
+from dbpedians.extract.rdfio import CANONICAL_CONTEXT, parse
 from dbpedians.extract.registry import canonical, read_registry
 from dbpedians.publish.report import write_report
 
@@ -46,6 +46,43 @@ def test_published_context():
         assert response.status == 200 and response.url == CANONICAL_CONTEXT
         assert response.headers.get_content_type() in {"application/json", "application/ld+json"}
         assert json.load(response) == json.loads((ROOT / "vocabulary/context.json").read_bytes())
+
+
+@pytest.mark.parametrize("filename", ["valid/minimal.jsonld", "partial/removed-term.jsonld"])
+def test_standard_jsonld_context_matches_crawler(filename, monkeypatch):
+    body = (CASES / filename).read_bytes()
+    source = BASE + filename
+    bundled = cli.context_from(ROOT)
+    document = json.loads(body)
+    assert document["@context"] == CANONICAL_CONTEXT
+    context_requests = []
+
+    def open_context(request):
+        assert LIVE and request.full_url == CANONICAL_CONTEXT, "Unexpected context fetch"
+        response = urlopen(request, timeout=15)
+        assert response.status == 200 and response.url == CANONICAL_CONTEXT
+        context_requests.append(request.full_url)
+        return response
+
+    monkeypatch.setattr("rdflib.parser._urlopen", open_context)
+    # The crawler expands its bundled context offline, even in live mode.
+    warnings = []
+    actual = parse(body, source, "application/ld+json", bundled, warnings=warnings)
+    assert not context_requests
+    # In live mode, standard RDFLib resolves the canonical URL over HTTPS. In
+    # normal CI it processes the same authoritative context embedded inline.
+    if not LIVE:
+        document["@context"] = json.loads((ROOT / "vocabulary/context.json").read_bytes())["@context"]
+    expected = Graph().parse(data=json.dumps(document), format="json-ld", publicID=source)
+    assert context_requests == ([CANONICAL_CONTEXT] if LIVE else [])
+    assert isomorphic(expected, actual)
+    if filename.startswith("partial/"):
+        subject = URIRef(source + "#me")
+        assert (subject, RDFS.seeAlso, URIRef("https://example.org/kept")) in actual
+        assert not list(actual.triples((subject, None, URIRef("https://example.org/ignored"))))
+        assert [warning["field"] for warning in warnings] == ["candidateLinks"]
+    else:
+        assert not warnings
 
 
 @pytest.fixture(scope="module")

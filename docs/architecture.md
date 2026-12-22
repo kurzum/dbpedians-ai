@@ -15,9 +15,9 @@ Install from the repository root with `python -m pip install -e './pipeline[dev]
 A regular `python -m pip install ./pipeline` builds a wheel from this full checkout and bundles the authored runtime resources;
 the sources outside the package remain authoritative. The prior flat and `website/` layouts are supported for custom `--assets` bundles.
 The older `--assets docs` invocation still uses the canonical checkout resources. Existing CLI and module commands for dataset bundling,
-release checks and Pages preview continue to work. Python implementation imports belong to the new subpackages.
+release checks and Pages builds continue to work. Python implementation imports belong to the new subpackages.
 
-The preview workflow is independent of the dataset workflow. It reads the published public crawl status and writes its own Pages
+The Pages workflow is independent of the dataset workflow. It reads the published public crawl status and writes its own Pages
 artifact without doing a live crawl. The crawler’s complete local site contains more files and is not the Pages deployment allowlist.
 
 

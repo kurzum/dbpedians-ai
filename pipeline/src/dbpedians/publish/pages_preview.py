@@ -1,4 +1,4 @@
-"""Generate the public Pages index from an existing, public crawl report."""
+"""Generate the public Pages site from an existing crawl report and snapshot."""
 
 import argparse
 import json
@@ -130,7 +130,7 @@ def main(argv=None):
         snapshots = checkpoint_data(args.checkpoint) if args.checkpoint else {}
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
-            staging = Path(tmp) / "preview"
+            staging = Path(tmp) / "site"
             staging.mkdir()
             published, profile_files = publish_profiles(staging, entries, report, snapshots)
             test_count, test_files = publish_test_profiles(staging, entries)
@@ -142,10 +142,10 @@ def main(argv=None):
             expected = {"index.html", *VOCABULARY_FILES, *profile_files, *test_files}
             if (any(p.is_symlink() for p in files)
                     or {p.relative_to(staging).as_posix() for p in files if p.is_file()} != expected):
-                raise ValueError("Unexpected preview artifact files")
+                raise ValueError("Unexpected Pages artifact files")
             staging.replace(args.output)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        parser.error("Could not build the preview from the checkpoint, vocabulary or fictional tests")
+        parser.error("Could not build the Pages site from the checkpoint, vocabulary or fictional tests")
 
 
 if __name__ == "__main__":
