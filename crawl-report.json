@@ -4,10 +4,236 @@
       "slug": "kurzum",
       "source": "https://kurzum.github.io/profile.jsonld",
       "status": "valid",
-      "checked_at": "2026-12-22T15:02:14.202157+00:00",
-      "retrieved_at": "2026-12-22T15:02:14.202157+00:00",
-      "last_validated_at": "2026-12-22T15:02:14.202157+00:00",
-      "rdf_sha256": "43068bdcf1af32301f8a82bfc14eb041c2eadf9ceac9871c5ce24fdbfd6e70ea"
+      "checked_at": "2026-12-22T17:08:45.497255+00:00",
+      "retrieved_at": "2026-12-22T17:08:45.497255+00:00",
+      "last_validated_at": "2026-12-22T17:08:45.497255+00:00",
+      "rdf_sha256": "15924fc88734857a032e57c46f203ee79be1a77f8686ab6726891c0f3df6e983",
+      "served": "current",
+      "transformed_at": "2026-12-22T17:08:45.497255+00:00",
+      "served_transformed_at": "2026-12-22T17:08:45.497255+00:00",
+      "checks": [
+        {
+          "phase": 1,
+          "id": "source.fetch",
+          "priority": "P0",
+          "outcome": "pass"
+        },
+        {
+          "phase": 1,
+          "id": "rdf.parse",
+          "priority": "P0",
+          "outcome": "pass"
+        },
+        {
+          "phase": 2,
+          "id": "identity.webid",
+          "priority": "P0",
+          "outcome": "pass"
+        },
+        {
+          "phase": 2,
+          "id": "storage.opt_in",
+          "priority": "P0",
+          "outcome": "skipped",
+          "reason": "policy.retention-disabled"
+        },
+        {
+          "phase": 3,
+          "id": "person.type",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 3,
+          "id": "person.name",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 3,
+          "id": "person.dbpedian",
+          "priority": "P1",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+        },
+        {
+          "phase": 3,
+          "id": "license.source",
+          "priority": "P1",
+          "outcome": "skipped",
+          "predicate": "http://purl.org/dc/terms/license",
+          "reason": "license.alias-candidate",
+          "action": "declare-source-license"
+        },
+        {
+          "phase": 4,
+          "id": "output.person-type",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 4,
+          "id": "output.link-mapping",
+          "priority": "P1",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/homepage",
+          "accepted": 1,
+          "rejected": 0
+        },
+        {
+          "phase": 3,
+          "id": "link.iri",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/homepage",
+          "reason": "link.retained",
+          "accepted": 1,
+          "rejected": 0
+        },
+        {
+          "phase": 4,
+          "id": "output.link-mapping",
+          "priority": "P1",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/workplaceHomepage",
+          "accepted": 1,
+          "rejected": 0
+        },
+        {
+          "phase": 3,
+          "id": "link.iri",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/workplaceHomepage",
+          "reason": "link.retained",
+          "accepted": 1,
+          "rejected": 0
+        },
+        {
+          "phase": 4,
+          "id": "output.link-mapping",
+          "priority": "P1",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#seeAlso",
+          "accepted": 10,
+          "rejected": 0
+        },
+        {
+          "phase": 3,
+          "id": "link.iri",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#seeAlso",
+          "reason": "link.unclassified",
+          "accepted": 10,
+          "rejected": 0
+        },
+        {
+          "phase": 3,
+          "id": "transform.field",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/name",
+          "reason": "policy.field-mapped",
+          "submitted": 1,
+          "kept": 1
+        },
+        {
+          "phase": 3,
+          "id": "person.nick",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/nick",
+          "reason": "policy.nick-excluded",
+          "submitted": 1,
+          "omitted": 1
+        },
+        {
+          "phase": 3,
+          "id": "transform.field",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://xmlns.com/foaf/0.1/img",
+          "reason": "policy.field-mapped",
+          "submitted": 1,
+          "changed": 0,
+          "kept": 1,
+          "omitted": 0
+        },
+        {
+          "phase": 3,
+          "id": "transform.field",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+          "reason": "policy.field-mapped",
+          "submitted": 2,
+          "changed": 0,
+          "kept": 2,
+          "omitted": 0
+        },
+        {
+          "phase": 3,
+          "id": "transform.field",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/2002/07/owl#sameAs",
+          "reason": "policy.field-mapped",
+          "submitted": 1,
+          "changed": 1,
+          "kept": 0,
+          "omitted": 0
+        },
+        {
+          "phase": 3,
+          "id": "transform.other",
+          "priority": "P2",
+          "outcome": "pass",
+          "reason": "policy.document-support",
+          "submitted": 4
+        },
+        {
+          "phase": 4,
+          "id": "transform.added",
+          "priority": "P2",
+          "outcome": "pass",
+          "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+          "reason": "policy.generated",
+          "added": 1
+        },
+        {
+          "phase": 4,
+          "id": "transform.added",
+          "priority": "P2",
+          "outcome": "pass",
+          "reason": "policy.generated",
+          "added": 1
+        },
+        {
+          "phase": 4,
+          "id": "output.provenance",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 4,
+          "id": "output.shacl",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 4,
+          "id": "output.equivalence",
+          "priority": "P1",
+          "outcome": "pass"
+        },
+        {
+          "phase": 3,
+          "id": "input.warning",
+          "priority": "P2",
+          "outcome": "skipped"
+        }
+      ]
     }
   ],
   "accepted": 1,

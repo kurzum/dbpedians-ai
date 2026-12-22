@@ -1,8 +1,9 @@
 {
   "slug": "kurzum",
   "registry_source": "https://kurzum.github.io/profile.jsonld",
-  "last_validated_at": "2026-12-22T15:02:14.202157+00:00",
-  "rdf_sha256": "43068bdcf1af32301f8a82bfc14eb041c2eadf9ceac9871c5ce24fdbfd6e70ea",
+  "last_validated_at": "2026-12-22T17:08:45.497255+00:00",
+  "transformed_at": "2026-12-22T17:08:45.497255+00:00",
+  "rdf_sha256": "15924fc88734857a032e57c46f203ee79be1a77f8686ab6726891c0f3df6e983",
   "record": {
     "slug": "kurzum",
     "id": "https://dbpedians.dbpedia.org/id/kurzum#me",
@@ -10,6 +11,7 @@
     "image": "https://ldapweb.aksw.org/pic/e74e1b3e-27fe-102c-8214-2b7a227749ab",
     "source": "https://kurzum.github.io/profile.jsonld",
     "webid": "https://kurzum.github.io/profile.jsonld#me",
+    "asserted_dbpedian": true,
     "links": [
       {
         "url": "http://aksw.org/SebastianHellmann",
@@ -54,6 +56,12 @@
         ]
       },
       {
+        "url": "https://infai.org/",
+        "labels": [
+          "Workplace homepage"
+        ]
+      },
+      {
         "url": "https://orcid.org/0000-0001-6006-5103",
         "labels": [
           "Related"
@@ -79,9 +87,7 @@
       }
     ],
     "summary": [],
-    "organization": [
-      "https://infai.org/"
-    ],
+    "organization": [],
     "expertise": [],
     "country": [],
     "chapter": [],

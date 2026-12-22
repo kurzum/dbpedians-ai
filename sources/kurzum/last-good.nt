@@ -1,5 +1,6 @@
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://purl.org/dc/terms/license> <https://dalicc.net/licenselibrary/CC-BY-4.0> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://purl.org/dc/terms/source> <https://kurzum.github.io/profile.jsonld> .
+<https://dbpedians.dbpedia.org/id/kurzum#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://dbpedia.org/ontology/DBpedian> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#DBpID> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <http://aksw.org/SebastianHellmann> .
@@ -16,5 +17,5 @@
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://xmlns.com/foaf/0.1/homepage> <https://aksw.org/SebastianHellmann.html> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://xmlns.com/foaf/0.1/img> <https://ldapweb.aksw.org/pic/e74e1b3e-27fe-102c-8214-2b7a227749ab> .
 <https://dbpedians.dbpedia.org/id/kurzum#me> <http://xmlns.com/foaf/0.1/name> "Sebastian Hellmann" .
-<https://dbpedians.dbpedia.org/id/kurzum#me> <https://dbpedians.dbpedia.org/v/dbpedians.ttl#organization> "https://infai.org/" .
-<https://dbpedians.dbpedia.org/id/kurzum/profile.ttl> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://kurzum.github.io/profile.jsonld> .
+<https://dbpedians.dbpedia.org/id/kurzum#me> <http://xmlns.com/foaf/0.1/workplaceHomepage> <https://infai.org/> .
+<https://dbpedians.dbpedia.org/id/kurzum.ttl> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://kurzum.github.io/profile.jsonld> .
