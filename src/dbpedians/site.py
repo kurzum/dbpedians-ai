@@ -93,5 +93,9 @@ def write_site(out: Path, people: list[dict], demo: bool, assets: Path):
 <button type="submit">Download JSON-LD</button></form>
 <label class="template-output">Generated profile<textarea id="profile-json" rows="9" readonly></textarea></label>
 <script defer src="template.js"></script></article>"""), encoding="utf-8")
+    # Keep the older flat asset layout working for custom --assets directories.
+    browser_assets = assets / "website"
+    if not browser_assets.is_dir():
+        browser_assets = assets
     for filename in ("style.css", "directory.js", "template.js"):
-        (out / filename).write_bytes((assets / filename).read_bytes())
+        (out / filename).write_bytes((browser_assets / filename).read_bytes())
