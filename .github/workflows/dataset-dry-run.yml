@@ -98,18 +98,16 @@ jobs:
             python -m dbpedians.publish.dataset_bundle --bundle "$baseline" \
               --version "${tag#dbpedians-kg-}" --commit "$software_commit"
           fi
-      - name: Crawl live registry and report the decision
+      - name: Build fictional registry and report the decision
         run: |
           set -euo pipefail
-          build="$RUNNER_TEMP/dbpedians-live"
+          build="$RUNNER_TEMP/dbpedians-fixtures"
           crawl_exit=0
-          python -m dbpedians crawl --public-status --out "$build" || crawl_exit=$?
+          python -m dbpedians crawl --fixtures --registry examples/profiles/profiles.tsv --public-status --out "$build" || crawl_exit=$?
           args=()
-          baseline="$RUNNER_TEMP/dbpedians-baseline/dataset-manifest.json"
-          if [[ -f "$baseline" ]]; then args=(--baseline "$baseline"); fi
           {
             echo '### Dataset release decision (dry run)'
-            echo 'No tag or release is created.'
+            echo 'Fictional registry; no live profile fetch, tag or release is created.'
             echo
             echo '```json'
           } >> "$GITHUB_STEP_SUMMARY"

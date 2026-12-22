@@ -15,6 +15,11 @@ def canonical(slug: str) -> str:
     return f"{ID_BASE}{slug}#me"
 
 
+def canonical_turtle(slug: str) -> str:
+    canonical(slug)
+    return f"{ID_BASE}{slug}.ttl"
+
+
 def web_url(value: str) -> bool:
     if not value or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value) or chr(92) in value:
         return False

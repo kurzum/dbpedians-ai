@@ -3,5 +3,6 @@
   "@id": "#me",
   "@type": "Person",
   "name": "Demo One",
+  "http://xmlns.com/foaf/0.1/nick": "Fictional Nick",
   "owl:sameAs": "https://dbpedians.dbpedia.org/id/test-minimal#me"
 }

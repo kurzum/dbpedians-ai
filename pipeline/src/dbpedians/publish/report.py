@@ -8,7 +8,7 @@ def write_json(path: Path, value) -> None:
 
 
 PUBLIC_FIELDS = ("slug", "source", "status", "checked_at", "retrieved_at",
-                 "last_validated_at", "rdf_sha256")
+                 "last_validated_at", "rdf_sha256", "served", "transformed_at", "checks")
 
 
 def write_report(path: Path, results: list[dict], accepted: int, invalid: int, *,

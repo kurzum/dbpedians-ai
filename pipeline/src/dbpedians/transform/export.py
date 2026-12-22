@@ -8,7 +8,7 @@ from rdflib import Graph, Literal, RDF, URIRef
 from rdflib.namespace import DCTERMS, FOAF, OWL, PROV, RDFS, SKOS
 
 from ..assets import default_assets
-from ..extract.registry import canonical, web_url
+from ..extract.registry import canonical, canonical_turtle, web_url
 from .validator import D, NAMES, S, SH
 
 TEXT = {
@@ -92,11 +92,15 @@ def normalize_projection(graph: Graph, identity: URIRef, person: URIRef, documen
     """Set the public links, including when restoring an older projection."""
     inbound = (person, OWL.sameAs, identity)
     outbound = (identity, OWL.sameAs, person)
-    projection = URIRef(urldefrag(str(identity))[0] + "/profile.ttl")
+    base = str(identity).removesuffix("#me")
+    projection = URIRef(canonical_turtle(base.rsplit("/", 1)[-1]))
+    legacy = URIRef(base + "/profile.ttl")
     provenance = (projection, PROV.wasDerivedFrom, URIRef(urldefrag(document)[0]))
-    if inbound not in graph and outbound in graph and provenance in graph:
+    old_provenance = set(graph.triples((legacy, PROV.wasDerivedFrom, None)))
+    if inbound not in graph and outbound in graph and provenance in graph and not old_provenance:
         return False
     graph.remove(inbound)
+    graph.remove((legacy, PROV.wasDerivedFrom, None))
     graph.add(outbound)
     graph.add(provenance)
     return True

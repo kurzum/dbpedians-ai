@@ -1,0 +1,218 @@
+name: Fictional source snapshot and offline replay
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/source-replay.yml
+      - pipeline/**
+      - test-profiles/**
+      - vocabulary/context.json
+      - linked-data/**
+      - refinement/**
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Replace, replay or delete fictional artifacts
+        type: choice
+        options: [replace-both, replay-current, delete-test-minimal, delete-test-unicode]
+        default: replace-both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fictional-replay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    # Never authorize artifact deletion in PR jobs, forks, or other branches.
+    if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation != 'replay-current'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Match the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: main
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Delete exact previous fictional artifacts by ID, verify sibling unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'replace-both' }}
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            replace-both) set -- test-minimal test-unicode ;;
+            delete-test-minimal) set -- test-minimal ;;
+            delete-test-unicode) set -- test-unicode ;;
+            *) exit 1 ;;
+          esac
+          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts "$@" | tee -a "$GITHUB_STEP_SUMMARY"
+  seed:
+    needs: prune
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.prune.result == 'success' || needs.prune.result == 'skipped') && (github.event_name != 'workflow_dispatch' || inputs.operation == 'replace-both')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      prefix: ${{ steps.prefix.outputs.value }}
+    steps:
+      - name: Match the repository object format
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "${#EXPECTED_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Verify the checked-out revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ./pipeline
+      - id: prefix
+        run: |
+          if [[ "$GITHUB_REPOSITORY" == kurzum/dbpedians-ai && "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "value=dbpedians-fixture-replay-current-" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=dbpedians-fixture-replay-$GITHUB_RUN_ID-" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Explicitly fetch only manifest-listed fictional documents
+        run: |
+          python -m dbpedians.replay seed --store "$RUNNER_TEMP/raw" --out "$RUNNER_TEMP/seed" --allow test-minimal test-unicode
+          test -f "$RUNNER_TEMP/raw/test-minimal/document"
+          test -f "$RUNNER_TEMP/raw/test-unicode/document"
+          test ! -e "$RUNNER_TEMP/raw/test-links"
+          test "$(find "$RUNNER_TEMP/raw" -mindepth 2 -type f | wc -l)" = 4
+          echo "Two permitted fictional snapshots, one denied: no denied raw write." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.prefix.outputs.value }}test-minimal
+          path: ${{ runner.temp }}/raw/test-minimal/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.prefix.outputs.value }}test-unicode
+          path: ${{ runner.temp }}/raw/test-unicode/
+          retention-days: 7
+          if-no-files-found: error
+  replay:
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Match the repository object format
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "${#EXPECTED_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Verify the checked-out revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install './pipeline[dev]'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.seed.outputs.prefix }}test-minimal
+          path: ${{ runner.temp }}/downloaded/test-minimal
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.seed.outputs.prefix }}test-unicode
+          path: ${{ runner.temp }}/downloaded/test-unicode
+      - name: Prove offline replay and graph change from downloaded originals
+        env:
+          DBPEDIANS_FIXTURE_ARTIFACTS: ${{ runner.temp }}/downloaded
+        run: |
+          set -euo pipefail
+          python -m pytest -q -s pipeline/tests/test_snapshot_replay.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+  replay-current:
+    if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'replay-current'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Match the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: main
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install './pipeline[dev]'
+      - id: select
+        name: Select exactly one unexpired artifact from each trusted previous run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts --list-current > "$RUNNER_TEMP/runs.json"
+          echo "minimal=$(jq -er '."test-minimal"' "$RUNNER_TEMP/runs.json")" >> "$GITHUB_OUTPUT"
+          echo "unicode=$(jq -er '."test-unicode"' "$RUNNER_TEMP/runs.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: steps.select.outputs.minimal != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.select.outputs.minimal }}
+          name: dbpedians-fixture-replay-current-test-minimal
+          path: ${{ runner.temp }}/downloaded/test-minimal
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: steps.select.outputs.unicode != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.select.outputs.unicode }}
+          name: dbpedians-fixture-replay-current-test-unicode
+          path: ${{ runner.temp }}/downloaded/test-unicode
+      - name: Replay downloaded inputs with current code; report missing or expired inputs
+        run: |
+          set -euo pipefail
+          python -m dbpedians.replay replay --downloaded --store "$RUNNER_TEMP/downloaded" --out "$RUNNER_TEMP/replay" --allow test-minimal test-unicode
+          jq -r '.profiles[] | "\(.slug): \(.status)"' "$RUNNER_TEMP/replay/crawl-report.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prove the same before/after change from previous-run artifacts
+        if: steps.select.outputs.minimal != '' && steps.select.outputs.unicode != ''
+        env:
+          DBPEDIANS_FIXTURE_ARTIFACTS: ${{ runner.temp }}/downloaded
+        run: |
+          set -euo pipefail
+          python -m pytest -q -s pipeline/tests/test_snapshot_replay.py -k downloaded_artifact_replay | tee -a "$GITHUB_STEP_SUMMARY"

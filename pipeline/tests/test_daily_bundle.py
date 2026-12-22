@@ -120,12 +120,14 @@ def test_release_upgrades_legacy_stale_projection_without_refetch(tmp_path):
     saved = source_state.load(state, fixtures=True)
     graph, record = source_state.restore(B, saved[B])
     dbpid, webid = URIRef(record["id"]), URIRef(record["webid"])
-    projection = URIRef(str(dbpid).partition("#")[0] + "/profile.ttl")
+    legacy = URIRef(str(dbpid).partition("#")[0] + "/profile.ttl")
+    projection = URIRef(str(dbpid).partition("#")[0] + ".ttl")
     outbound = (dbpid, OWL.sameAs, webid)
     inbound = (webid, OWL.sameAs, dbpid)
     provenance = (projection, PROV.wasDerivedFrom, URIRef(record["source"]))
     stamp = saved[B]["last_validated_at"]
     graph.remove(outbound).remove(provenance).add(inbound)
+    graph.add((legacy, PROV.wasDerivedFrom, URIRef(record["source"])))
     saved[B] = source_state.snapshot(B, saved[B]["registry_source"], stamp, graph, record)
     source_state.save(state, saved, fixtures=True)
     (tmp_path / "lin.ttl").unlink()
@@ -142,6 +144,7 @@ def test_release_upgrades_legacy_stale_projection_without_refetch(tmp_path):
     merged = Graph().parse(data=gzip.decompress((out / AGGREGATE).read_bytes()), format="nt")
     for result in (parts[B], merged):
         assert outbound in result and inbound not in result and provenance in result
+        assert not list(result.triples((legacy, None, None)))
     assert len(list(parts[A].triples((None, PROV.wasDerivedFrom, None)))) == 1
 
     replay, code = crawl(tmp_path, "upgrade-replay")
