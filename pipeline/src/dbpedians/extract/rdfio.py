@@ -12,9 +12,21 @@ FORMATS = {
     "application/n-triples": "nt", "application/rdf+xml": "xml",
 }
 SUFFIXES = {".jsonld": "json-ld", ".json": "json-ld", ".ttl": "turtle", ".nt": "nt", ".rdf": "xml", ".xml": "xml"}
-CONTEXTS = {
+CANONICAL_CONTEXT = "https://dbpedians.dbpedia.org/v/context.json"
+PREVIEW_CONTEXT = "https://dbpedians-gh.dbpedia.io/v/context.json"
+LEGACY_CONTEXTS = {
     "https://dbpedians.dbpedia.org/context.json",
     "https://kurzum.github.io/dbpedians/context.json",
+}
+CONTEXTS = LEGACY_CONTEXTS | {CANONICAL_CONTEXT, PREVIEW_CONTEXT}
+# These old URL-only coercions are not part of the clean published context.
+# Retain the expansion previously used for already-registered profiles.
+LEGACY_TERMS = {
+    "candidateLinks": {"@id": "dbpedians:candidateLinks", "@type": "@id"},
+    "dbpedians:candidateLinks": {"@id": "dbpedians:candidateLinks", "@type": "@id"},
+    "dbpedians:dbpediaCanUseMyEmailToContactMe": {
+        "@id": "dbpedians:dbpediaCanUseMyEmailToContactMe", "@type": "xsd:boolean",
+    },
 }
 
 
@@ -27,7 +39,8 @@ def inline_contexts(document, context):
         if isinstance(value, str):
             if value not in CONTEXTS:
                 raise ValueError("Unsupported remote JSON-LD context; embed it instead")
-            return inline_contexts(context, {})
+            bundled = {**context, **LEGACY_TERMS} if value in LEGACY_CONTEXTS else context
+            return inline_contexts(bundled, {})
         if isinstance(value, list):
             return [resolve(item) for item in value]
         return inline_contexts(value, context)

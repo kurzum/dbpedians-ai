@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from ..assets import template
 from ..extract.registry import read_registry, web_url
+from .vocabulary import build_vocabulary
 
 REPO = "https://github.com/kurzum/dbpedians-ai"
 STATUS_LABELS = {
@@ -120,9 +121,10 @@ def main(argv=None):
         args.output.mkdir(parents=True, exist_ok=True)
         if any(args.output.iterdir()):
             parser.error("Use an empty output directory; do not deploy existing crawl output")
+        build_vocabulary(args.output / "v")
         (args.output / "index.html").write_text(html, encoding="utf-8")
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        parser.error("Could not build the preview from the public crawl report and revisions")
+        parser.error("Could not build the preview from the public crawl report, revisions or vocabulary sources")
 
 
 if __name__ == "__main__":

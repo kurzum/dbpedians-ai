@@ -6,8 +6,10 @@ on:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
-      - pipeline/tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/vocabulary.py
+      - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/vocabulary/**
       - README.md
       - CONTRIBUTING.md
   push:
@@ -16,8 +18,10 @@ on:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
-      - pipeline/tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/vocabulary.py
+      - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/vocabulary/**
       - README.md
       - CONTRIBUTING.md
   workflow_dispatch:
