@@ -2,17 +2,20 @@
 import csv
 import json
 import os
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.request import urlopen
 
 import pytest
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import FOAF, OWL, RDFS
+from rdflib.compare import isomorphic
+from rdflib.namespace import FOAF, OWL, PROV, RDFS
 
 from dbpedians import cli
 from dbpedians.extract.crawler import fetch
 from dbpedians.extract.rdfio import CANONICAL_CONTEXT
 from dbpedians.extract.registry import canonical, read_registry
+from dbpedians.publish.report import write_report
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = ROOT / "test-profiles"
@@ -108,6 +111,65 @@ def test_profile(case, crawl):
                          ids=lambda r: r["slug"])
 def test_author_warning(case, crawl):
     row = crawl[0][case["slug"]]
-    if "warnings" not in row:
-        pytest.xfail("#21: private crawl report does not yet explain discarded fields")
-    assert case["diagnostic"] in json.dumps(row["warnings"])
+    warning = next(w for w in row["warnings"] if w["field"] == case["diagnostic"])
+    assert warning["reason"] and warning["action"]
+    assert set(warning) == {"field", "reason", "action"}
+
+
+def test_private_diagnostics_are_actionable_and_not_in_public_report(crawl, tmp_path):
+    reports, _ = crawl
+    assert "line" in reports["test-syntax"]["reason"] and "column" in reports["test-syntax"]["reason"]
+    assert "line" in reports["test-turtle"]["reason"]
+    out = tmp_path / "public.json"
+    write_report(out, list(reports.values()), 4, 0, stateful=True, public=True)
+    public = out.read_text(encoding="utf-8")
+    assert '"warnings"' not in public and '"reason"' not in public
+    assert "candidateLinks" not in public and "not a URL" not in public
+
+
+class EmbeddedGraph(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_jsonld = False
+        self.graph = ""
+        self.links = {}
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "script" and values.get("type") == "application/ld+json":
+            self.in_jsonld = True
+        if tag == "link" and values.get("rel") == "alternate":
+            self.links[values["type"]] = values["href"]
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_jsonld = False
+
+    def handle_data(self, data):
+        if self.in_jsonld:
+            self.graph += data
+
+
+@pytest.mark.skipif(not LIVE, reason="opt-in Pages check")
+def test_canonical_profile_representations():
+    base = "https://dbpedians.dbpedia.org/id/kurzum"
+
+    def get(path, media):
+        with urlopen(path, timeout=15) as response:
+            assert response.status == 200 and response.url == path
+            assert response.headers.get_content_type() == media
+            return response.read().decode("utf-8")
+
+    html = get(base, "text/html")
+    assert html == get(base + ".html", "text/html")
+    assert 'id="me"' in html
+    assert 'href="../v/"' in html and 'href="../"' in html
+    parser = EmbeddedGraph()
+    parser.feed(html)
+    assert parser.links == {"text/turtle": "kurzum.ttl", "application/ld+json": "kurzum.jsonld"}
+    embedded = Graph().parse(data=parser.graph, format="json-ld")
+    jsonld = Graph().parse(data=get(base + ".jsonld", "application/ld+json"), format="json-ld")
+    turtle = Graph().parse(data=get(base + ".ttl", "text/turtle"), format="turtle")
+    assert isomorphic(embedded, jsonld) and isomorphic(jsonld, turtle)
+    assert turtle.value(URIRef(base + "#me"), FOAF.name) is not None
+    assert turtle.value(URIRef(base + ".ttl"), PROV.wasDerivedFrom) is not None

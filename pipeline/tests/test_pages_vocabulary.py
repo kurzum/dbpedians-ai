@@ -92,7 +92,8 @@ class VocabularyTests(unittest.TestCase):
             "index.html", "v/index.html", "v/dbpedians.html", "v/dbpedians.ttl",
             "v/context.json", "v/shapes.html", "v/shapes.ttl",
         }
-        self.assertEqual({p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}, expected)
+        actual = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+        self.assertEqual({p for p in actual if not p.startswith("tests/")}, expected)
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=out)) as server:
             runner = threading.Thread(target=server.serve_forever)
             runner.start()

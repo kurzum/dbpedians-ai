@@ -6,9 +6,13 @@ on:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/src/dbpedians/publish/profile_pages.py
+      - pipeline/src/dbpedians/publish/test_profiles.py
       - pipeline/src/dbpedians/publish/vocabulary.py
       - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/test-profiles.html
+      - linked-data/templates/published-profile.html
       - website/templates/vocabulary/**
       - README.md
       - CONTRIBUTING.md
@@ -18,9 +22,13 @@ on:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/src/dbpedians/publish/profile_pages.py
+      - pipeline/src/dbpedians/publish/test_profiles.py
       - pipeline/src/dbpedians/publish/vocabulary.py
       - pipeline/tests/test_pages_*.py
       - website/templates/diagnostics.html
+      - website/templates/test-profiles.html
+      - linked-data/templates/published-profile.html
       - website/templates/vocabulary/**
       - README.md
       - CONTRIBUTING.md

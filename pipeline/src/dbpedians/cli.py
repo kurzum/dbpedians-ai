@@ -41,8 +41,13 @@ def bounded(data):
 
 
 def readable_error(exc: Exception) -> str:
+    if isinstance(exc, json.JSONDecodeError):
+        return f"{exc.msg} (line {exc.lineno}, column {exc.colno})"
     if isinstance(exc, (SyntaxError, ParserError)):
-        return "Profile contains invalid RDF syntax"
+        line = getattr(exc, "lineno", None)
+        if line is None and isinstance(getattr(exc, "lines", None), int):
+            line = exc.lines + 1
+        return "Profile contains invalid RDF syntax" + (f" (line {line})" if line else "")
     if isinstance(exc, socket.gaierror):
         return "Could not resolve the profile hostname"
     if isinstance(exc, TimeoutError):
@@ -54,7 +59,8 @@ def readable_error(exc: Exception) -> str:
     return f"Profile could not be processed ({type(exc).__name__})"
 
 
-def crawl(args):
+def crawl(args, *, retrieve=None):
+    retrieve = fetch if retrieve is None else retrieve
     assets = resolve_assets(args.assets)
     source_roots = input_roots(assets)
     registry = args.registry.resolve()
@@ -106,6 +112,7 @@ def crawl(args):
             continue
         enabled_count += 1
         stamp = datetime.now(timezone.utc).isoformat()
+        warnings = None if args.public_status else []
         try:
             if args.fixtures:
                 if not entry.url.startswith("./"):
@@ -117,12 +124,13 @@ def crawl(args):
                 resolved = "https://example.test/" + location.relative_to(registry.parent).as_posix()
                 media = ""
             else:
-                payload, resolved, media = fetch(entry.url)
-            graph = parse(bounded(payload), resolved, media, context)
+                payload, resolved, media = retrieve(entry.url)
+            graph = parse(bounded(payload), resolved, media, context, warnings=warnings)
             person = (validate(graph, entry.slug) if args.fixtures
                       else validate_source(graph, entry.slug, entry.url, resolved))
             artifact, record = export_person(
-                graph, person, entry.slug, resolved, registered_source=None if args.fixtures else entry.url)
+                graph, person, entry.slug, resolved, registered_source=None if args.fixtures else entry.url,
+                warnings=warnings)
         except Exception as exc:
             row = {**base, "checked_at": stamp, "status": "invalid"}
             if not args.public_status:
@@ -132,7 +140,7 @@ def crawl(args):
             if state_path:
                 old = previous.get(entry.slug)
                 row["status"] = "missing"
-                if old is not None:
+                if old is not None and old.get("registry_source") == entry.url:
                     artifact, record = source_state.restore(entry.slug, old)
                     # Restore and verify saved bytes first, then upgrade the public links
                     # without treating an outage as a new successful fetch.
@@ -148,6 +156,8 @@ def crawl(args):
         else:
             accepted.append((entry.slug, artifact, record))
             row = {**base, "checked_at": stamp, "retrieved_at": stamp, "resolved_source": resolved, "status": "valid"}
+            if warnings:
+                row["warnings"] = warnings
             if state_path:
                 item = source_state.snapshot(entry.slug, entry.url, stamp, artifact, record)
                 new_state[entry.slug] = item
@@ -186,13 +196,14 @@ def preflight(args):
     if not web_url(args.url) or urlsplit(args.url).scheme != "https" or "#" in args.url:
         raise ValueError("Use a public HTTPS profile file URL without a fragment")
     context = context_from(args.assets)
+    warnings = []
     try:
         payload, resolved, media = fetch(args.url)
     except Exception as exc:
         print(f"Fetch failed: {readable_error(exc)}", file=sys.stderr)
         return 1
     try:
-        graph = parse(bounded(payload), resolved, media, context)
+        graph = parse(bounded(payload), resolved, media, context, warnings=warnings)
     except Exception as exc:
         print(f"RDF could not be parsed: {readable_error(exc)}", file=sys.stderr)
         return 1
@@ -201,11 +212,14 @@ def preflight(args):
     except ValueError as exc:
         print(f"Profile validation failed: {exc}", file=sys.stderr)
         return 1
+    export_person(graph, person, args.slug, resolved, registered_source=args.url, warnings=warnings)
     print(f"Valid WebID: {person}. Keycloak account control still needs private review.")
+    for warning in warnings:
+        print(f"Warning: {warning['field']}: {warning['reason']}. {warning['action']}.")
     return 0
 
 
-def main(argv=None):
+def main(argv=None, *, retrieve=None):
     cli = argparse.ArgumentParser(prog="dbpedians")
     actions = cli.add_subparsers(dest="action", required=True)
     run = actions.add_parser("crawl", help="build the directory and an RDF export")
@@ -233,7 +247,7 @@ def main(argv=None):
     args = cli.parse_args(argv)
     try:
         if args.action == "crawl":
-            return crawl(args)
+            return crawl(args, retrieve=retrieve)
         if args.action == "preflight":
             return preflight(args)
         graph = parse(bounded(local_payload(args.file)), args.source, "", context_from(args.assets))

@@ -55,7 +55,7 @@ class TestPagesPreview(unittest.TestCase):
         self.report.write_text(json.dumps({"stateful": True, "profiles": rows}), encoding="utf-8")
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual({x.name for x in self.output.iterdir()}, {"index.html", "v"})
+        self.assertEqual({x.name for x in self.output.iterdir()}, {"index.html", "v", "tests"})
         doc = (self.output / "index.html").read_text(encoding="utf-8")
         self.assertEqual(doc.count('<th scope="row">'), 9)
         self.assertLess(doc.index("<h2>Profile processing"), doc.index("<h2>Resources"))

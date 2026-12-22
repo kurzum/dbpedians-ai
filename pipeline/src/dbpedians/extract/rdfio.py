@@ -51,7 +51,35 @@ def inline_contexts(document, context):
             for k, v in document.items()}
 
 
-def parse(data: bytes, source: str, media: str, context: dict) -> Graph:
+def check_removed_term(document, warnings, inherited=None):
+    """Note an unmapped candidateLinks before JSON-LD expansion can drop it."""
+    inherited = inherited or {}
+    if isinstance(document, list):
+        for value in document:
+            check_removed_term(value, warnings, inherited)
+    if not isinstance(document, dict):
+        return
+    terms = inherited.copy()
+    local = document.get("@context", [])
+    for context in local if isinstance(local, list) else [local]:
+        if context is None:
+            terms.clear()
+        elif isinstance(context, dict):
+            terms.update(context)
+    if "candidateLinks" in document and not (terms.get("candidateLinks") or terms.get("@vocab")):
+        values = document["candidateLinks"]
+        for _ in values if isinstance(values, list) else [values]:
+            warnings.append({
+                "field": "candidateLinks",
+                "reason": "Term has no mapping in this JSON-LD context",
+                "action": "Use rdfs:seeAlso with an HTTP(S) URL instead",
+            })
+    for name, value in document.items():
+        if name != "@context":
+            check_removed_term(value, warnings, terms)
+
+
+def parse(data: bytes, source: str, media: str, context: dict, *, warnings: list | None = None) -> Graph:
     media = media.partition(";")[0].strip().lower()
     suffix = Path(urlsplit(source).path).suffix.lower()
     fmt = FORMATS.get(media)
@@ -65,5 +93,8 @@ def parse(data: bytes, source: str, media: str, context: dict) -> Graph:
     if fmt == "xml":
         safe_xml(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
     if fmt == "json-ld":
-        data = json.dumps(inline_contexts(json.loads(data), context)).encode()
+        document = inline_contexts(json.loads(data), context)
+        if warnings is not None:
+            check_removed_term(document, warnings)
+        data = json.dumps(document).encode()
     return Graph().parse(data=data, format=fmt, publicID=source)

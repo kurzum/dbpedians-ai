@@ -31,8 +31,7 @@ an incomplete parser buffer. Existing lifecycle tests cover last-good snapshots.
 The current context does not define candidateLinks. A JSON-LD processor may discard
 it before producing triples. The removed-term case checks that rdfs:seeAlso survives.
 The mixed-links case checks two values of foaf:homepage. Both data checks are required.
-Only the two private field-warning checks are expected failures while #21 is pending.
-Remove the xfail guard when implemented. Keep raw values out of public diagnostics.
+Private diagnostics and preflight identify rejected optional values by field, reason and corrective action. Keep them out of public diagnostics.
 
 ## Live checks
 
@@ -43,7 +42,7 @@ Check the deployed context independently of the bundled copy now:
 DBPEDIANS_LIVE_TESTS=1 python -m pytest -q pipeline/tests/test_profile_cases.py::test_published_context
 ```
 
-After #21 deploys the manifest-listed inputs under /tests/ on the preview, run:
+The [fictional test page](https://dbpedians.dbpedia.org/tests/) links the manifest-listed inputs and shows expected versus observed outcomes. To verify the deployed files, run:
 
 ```sh
 DBPEDIANS_LIVE_TESTS=1 python -m pytest -q -rx pipeline/tests/test_profile_cases.py
