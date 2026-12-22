@@ -10,7 +10,7 @@ from pathlib import Path
 from .crawler import MAX_BYTES
 from .registry import canonical, web_url
 
-RETENTION_DAYS = 7
+RETENTION_DAYS = 30
 MARKER = ".dbpedians-raw-store"
 MARKER_VALUE = "dbpedians raw snapshot staging v1\n"
 META = {"slug", "source", "final_url", "retrieved_at", "media_type", "sha256", "schema_version"}

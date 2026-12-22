@@ -170,6 +170,10 @@ def test_replace_delete_expire_and_integrity_independent(tmp_path):
     # Restore A only, so B has an older expiry. At B's expiry A is still eligible.
     snap = replay.Snapshot(original_a.payload, a.url, a.url, later + timedelta(hours=1), original_a.media_type)
     store.save(a, snap, allowed=True)
+    # Retention is 30 days from the successful fetch, not the replay.
+    assert RETENTION_DAYS == 30
+    old_stamp = store.load(b, allowed=True, now=later + timedelta(days=29)).retrieved_at
+    assert old_stamp == later
     expired = later + timedelta(days=RETENTION_DAYS)
     run(store, tmp_path / "expired", now=expired)
     assert check(tmp_path / "expired", B, "snapshot.integrity")["reason"] == "snapshot.expired"
