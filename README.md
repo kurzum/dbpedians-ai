@@ -47,7 +47,7 @@ Optionally use `candidateLinks` for related public URLs, such as a homepage, Git
 | Linked Data representations and dataset packaging | [Serialization](pipeline/src/dbpedians/publish/serialization.py), [representation tests](linked-data/tests/), and [release bundle](pipeline/src/dbpedians/publish/dataset_bundle.py) |
 | Examples, queries or deployment | [Fictional profiles](examples/profiles/), [sample query](examples/sparql/contributors.rq), [workflows](.github/workflows/) |
 
-The [contribution guide](CONTRIBUTING.md) explains how to test changes offline. [`input/`](input/README.md) contains historical design inputs, not current project instructions.
+The [contribution guide](CONTRIBUTING.md) explains how to test changes offline.
 
 ## For maintainers
 
