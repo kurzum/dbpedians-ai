@@ -118,7 +118,7 @@ def test_publishes_only_exact_enabled_profiles_and_safe_graph(tmp_path):
     assert "4 registered profiles" in home and 'href="tests/"' in home
     result = (out / "tests/index.html").read_text(encoding="utf-8")
     assert result.count("As expected") == 8 and "Unexpected result" not in result
-    assert result.count(">Verified<") == 17 and 'id="storage-consent"' in result
+    assert result.count(">Verified<") == 18 and 'id="storage-consent"' in result
     assert 'href="tests/#storage-consent"' in home
     assert "PRIVATE-OPTIN-INVALID-LINK" not in result
     assert not (out / "tests" / "consent").exists()

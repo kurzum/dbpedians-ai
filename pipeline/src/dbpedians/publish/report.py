@@ -2,19 +2,24 @@
 import json
 from pathlib import Path
 
+from ..transform.checks import public_checks
+
 
 def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 PUBLIC_FIELDS = ("slug", "source", "status", "checked_at", "retrieved_at",
-                 "last_validated_at", "rdf_sha256", "served", "transformed_at", "checks")
+                 "last_validated_at", "rdf_sha256", "served", "transformed_at", "served_transformed_at", "checks")
 
 
 def write_report(path: Path, results: list[dict], accepted: int, invalid: int, *,
                  stateful: bool = False, public: bool = False) -> None:
     if public:
         results = [{key: row[key] for key in PUBLIC_FIELDS if key in row} for row in results]
+        for row in results:
+            if "checks" in row:
+                row["checks"] = public_checks(row["checks"])
     path.parent.mkdir(parents=True, exist_ok=True)
     counts = {name: sum(row["status"] == name for row in results)
               for name in ("valid", "stale", "missing")}

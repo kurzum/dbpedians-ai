@@ -1,0 +1,16 @@
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dbpedians: <https://dbpedians.dbpedia.org/v/dbpedians.ttl#> .
+@prefix dbo: <http://dbpedia.org/ontology/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+<#me> a foaf:Person, dbo:DBpedian ;
+    owl:sameAs <https://dbpedians.dbpedia.org/id/test-opt-fields#me> ;
+    foaf:name "Fictional Fields" ;
+    foaf:nick "Fictional nickname" ;
+    foaf:workplaceHomepage <https://example.test/workplace> ;
+    dbpedians:organization "Fictional organization" ;
+    rdfs:seeAlso <https://www.twitch.tv/fictional-dbpedians-example> ;
+    dbpedians:consentToStoreAndProcess true .

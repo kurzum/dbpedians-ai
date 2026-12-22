@@ -5,7 +5,7 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 d:PublishedPersonShape a sh:NodeShape ;
-    sh:targetClass d:DBpID ;
+    sh:targetClass d:DBpID, <http://dbpedia.org/ontology/DBpedian> ;
     sh:nodeKind sh:IRI ;
     sh:pattern "^https://dbpedians[.]dbpedia[.]org/id/[A-Za-z0-9_][A-Za-z0-9_.-]*#me$" ;
     sh:property [
@@ -35,4 +35,17 @@ d:SourceStorageConsentShape a sh:NodeShape ;
         sh:datatype xsd:boolean ;
         sh:pattern "^(true|1)$" ;
         sh:message "The verified source WebID requires exactly one explicit boolean true for storage opt-in."
+    ] .
+
+# A projected DBpedian has both the person type and technical canonical-record
+# type. Existing last-good DBpID-only graphs remain usable until reprocessing.
+d:PublishedDBpedianShape a sh:NodeShape ;
+    sh:targetClass <http://dbpedia.org/ontology/DBpedian> ;
+    sh:property [
+        sh:path <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ;
+        sh:hasValue foaf:Person
+    ] ;
+    sh:property [
+        sh:path <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ;
+        sh:hasValue d:DBpID
     ] .

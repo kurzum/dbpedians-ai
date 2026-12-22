@@ -13,6 +13,8 @@ from .. import checkpoint_folder, source_state
 from ..assets import template
 from ..extract.registry import canonical, web_url
 from ..transform.export import D, LINKS, OUTPUT, account_label, normalize_projection
+from ..transform.validator import DBPEDIAN
+from ..transform.checks import public_checks
 from .site import PLURALS
 
 SUFFIXES = ("html", "ttl", "jsonld")
@@ -72,6 +74,8 @@ def selected_profiles(entries, report, snapshots):
         if (not entry.enabled or not item or item["registry_source"] != entry.url
                 or not row or row.get("status") not in {"valid", "stale"}):
             continue
+        if any(c["id"] == "storage.opt_in" and c["outcome"] == "fail" and c.get("reason") == "storage.denied" for c in public_checks(row.get("checks"))):
+            continue
         graph, record = source_state.restore(entry.slug, item)
         # Match the exact previously approved artifact, not just its slug.
         if (row.get("rdf_sha256") != item["rdf_sha256"]
@@ -81,7 +85,9 @@ def selected_profiles(entries, report, snapshots):
         if ((identity, RDF.type, D.DBpID) not in graph or not any(graph.objects(identity, FOAF.name))
                 or set(graph.objects(identity, OWL.sameAs)) != {URIRef(record["webid"])}
                 or any(graph.triples((None, FOAF.mbox, None)))
-                or any(graph.triples((None, D.dbpediaCanUseMyEmailToContactMe, None)))):
+                or any(graph.triples((None, D.dbpediaCanUseMyEmailToContactMe, None)))
+                or any(graph.triples((None, D.consentToStoreAndProcess, None)))
+                or (record.get("asserted_dbpedian") is True and (identity, RDF.type, DBPEDIAN) not in graph)):
             raise ValueError("Checkpoint does not contain a safe public profile projection")
         # Verify the original checkpoint bytes first; migrate only the copy.
         normalize_projection(graph, identity, URIRef(record["webid"]), entry.url)
@@ -131,7 +137,7 @@ def profile_html(entry, graph, jsonld, status, last_validated):
     ) + "\n"
 
 
-def publish_profiles(output, entries, report, snapshots):
+def publish_profiles(output, entries, report, snapshots, *, approved_graphs=None):
     files = set()
     published = set()
     for entry, graph, status, last_validated in selected_profiles(entries, report, snapshots):
@@ -143,4 +149,6 @@ def publish_profiles(output, entries, report, snapshots):
         (output / jsonld).write_text(rdf, encoding="utf-8")
         files.update((html, turtle, jsonld))
         published.add(entry.slug)
+        if approved_graphs is not None:
+            approved_graphs[entry.slug] = graph
     return published, files

@@ -20,10 +20,11 @@ def normalized_nt(graph: Graph) -> str:
     return "\n".join(lines) + "\n" if lines else ""
 
 
-def snapshot(slug: str, url: str, stamp: str, graph: Graph, record: dict) -> dict:
+def snapshot(slug: str, url: str, stamp: str, graph: Graph, record: dict, *, transformed_at=None) -> dict:
     data = normalized_nt(graph)
     return {
         "slug": slug, "registry_source": url, "last_validated_at": stamp,
+        **({"transformed_at": transformed_at} if transformed_at else {}),
         "rdf_sha256": hashlib.sha256(data.encode("utf-8")).hexdigest(),
         "rdf_nt": data, "record": record,
     }
@@ -41,7 +42,19 @@ def restore(slug: str, item: dict) -> tuple[Graph, dict]:
             raise ValueError("timestamp needs timezone")
         if hashlib.sha256(data.encode("utf-8")).hexdigest() != item["rdf_sha256"]:
             raise ValueError("checksum mismatch")
-        return Graph().parse(data=data, format="nt"), record
+        if item.get("transformed_at") and datetime.fromisoformat(item["transformed_at"]).tzinfo is None:
+            raise ValueError("transform timestamp needs timezone")
+        graph = Graph().parse(data=data, format="nt")
+        from rdflib import RDF, URIRef
+        from rdflib.namespace import FOAF
+        from .transform.validator import DBPEDIAN
+        if "asserted_dbpedian" in record and type(record["asserted_dbpedian"]) is not bool:
+            raise ValueError("invalid source type assertion")
+        if "asserted_dbpedian" in record and (URIRef(record["id"]), RDF.type, FOAF.Person) not in graph:
+            raise ValueError("required projected person type lost")
+        if record.get("asserted_dbpedian") is True and (URIRef(record["id"]), RDF.type, DBPEDIAN) not in graph:
+            raise ValueError("asserted DBpedian lost")
+        return graph, record
     except Exception as exc:
         raise ValueError(f"Unusable saved snapshot for {slug}; preserve the last dataset") from exc
 
