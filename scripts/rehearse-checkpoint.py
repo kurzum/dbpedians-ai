@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from dbpedians import source_state
-from dbpedians.release_check import decision
+from dbpedians.publish.release_check import decision
 
 mode, root_arg = sys.argv[1:]
 root = Path(root_arg)
@@ -15,9 +15,9 @@ state = root / "state.json"
 source = root / "fixtures"
 source.mkdir(parents=True)
 for filename in ("ada.jsonld", "lin.ttl"):
-    shutil.copyfile(Path("docs/examples") / filename, source / filename)
+    shutil.copyfile(Path("examples/profiles") / filename, source / filename)
 registry = source / "profiles.tsv"
-registry.write_text("\n".join(Path("docs/examples/profiles.tsv").read_text().splitlines()[:3]) + "\n")
+registry.write_text("\n".join(Path("examples/profiles/profiles.tsv").read_text().splitlines()[:3]) + "\n")
 
 
 def crawl(build, *flags):

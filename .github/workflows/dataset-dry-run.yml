@@ -5,8 +5,9 @@ on:
     paths-ignore:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
-      - src/dbpedians/pages_preview.py
-      - tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/tests/test_pages_preview.py
+      - website/templates/diagnostics.html
       - README.md
       - CONTRIBUTING.md
   push:
@@ -14,8 +15,9 @@ on:
     paths-ignore:
       # Preview-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
-      - src/dbpedians/pages_preview.py
-      - tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/tests/test_pages_preview.py
+      - website/templates/diagnostics.html
       - README.md
       - CONTRIBUTING.md
   workflow_dispatch:
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: python -m pip install '.[dev]'
+      - run: python -m pip install './pipeline[dev]'
       - run: python -m pytest -q --junitxml="$RUNNER_TEMP/rdf-tests.xml"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -81,7 +83,7 @@ jobs:
               --pattern dataset-manifest.json --pattern profiles.nt.gz --pattern profiles-by-source.zip \
               --dir "$baseline"
             software_commit="$(gh api "/repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
-            python -m dbpedians.dataset_bundle --bundle "$baseline" \
+            python -m dbpedians.publish.dataset_bundle --bundle "$baseline" \
               --version "${tag#dbpedians-kg-}" --commit "$software_commit"
           fi
       - name: Crawl live registry and report the decision
@@ -100,7 +102,7 @@ jobs:
             echo '```json'
           } >> "$GITHUB_STEP_SUMMARY"
           set +e
-          python -m dbpedians.release_check --build "$build" --crawl-exit "$crawl_exit" "${args[@]}" \
+          python -m dbpedians.publish.release_check --build "$build" --crawl-exit "$crawl_exit" "${args[@]}" \
             | tee -a "$GITHUB_STEP_SUMMARY"
           result=$?
           set -e

@@ -6,8 +6,10 @@ on:
     branches: [main]
     paths:
       - .github/workflows/pages.yml
-      - src/dbpedians/pages_preview.py
-      - tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/tests/test_pages_preview.py
+      - website/templates/diagnostics.html
+      - pipeline/src/dbpedians/assets.py
       - profiles.tsv
       - README.md
       - CONTRIBUTING.md
@@ -15,8 +17,10 @@ on:
     branches: [main]
     paths:
       - .github/workflows/pages.yml
-      - src/dbpedians/pages_preview.py
-      - tests/test_pages_preview.py
+      - pipeline/src/dbpedians/publish/pages_preview.py
+      - pipeline/tests/test_pages_preview.py
+      - website/templates/diagnostics.html
+      - pipeline/src/dbpedians/assets.py
       - profiles.tsv
       - README.md
       - CONTRIBUTING.md
@@ -59,14 +63,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test preview build
-        run: PYTHONPATH=src python -m unittest discover -s tests -p test_pages_preview.py
+        run: PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/tests -p test_pages_preview.py
       - name: Build from existing public state
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          PYTHONPATH=src python -m dbpedians.pages_preview \
+          PYTHONPATH=pipeline/src python -m dbpedians.publish.pages_preview \
             --public-report build/public-state/crawl-report.json \
             --revision "$EXPECTED_SHA" \
             --state-revision "$(git -C build/public-state rev-parse HEAD)" \

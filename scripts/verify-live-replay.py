@@ -5,8 +5,9 @@ from pathlib import Path
 from shutil import copyfile
 from unittest.mock import patch
 
-from dbpedians import cli, dataset_bundle, source_state
-from dbpedians.release_check import decision
+from dbpedians import cli, source_state
+from dbpedians.publish import dataset_bundle
+from dbpedians.publish.release_check import decision
 
 
 def verify(work, baseline, prior_report):

@@ -1,0 +1,5 @@
+[
+  {"hosts": ["github.com", "gitlab.com"], "path_segments": 1, "label": "Account"},
+  {"hosts": ["linkedin.com", "www.linkedin.com"], "path_segments": 2, "first_segment": "in", "label": "Profile"},
+  {"hosts": ["orcid.org", "dblp.org", "www.wikidata.org", "wikidata.org"], "label": "Identifier reference"}
+]

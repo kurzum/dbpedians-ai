@@ -39,13 +39,13 @@ Optionally use `candidateLinks` for related public URLs, such as a homepage, Git
 
 | To change… | Start here |
 | --- | --- |
-| Ontology, JSON-LD terms or validation shapes | [Ontology](docs/v/dbpedians.ttl), [context](docs/context.json), [SHACL](docs/shapes/directory.ttl); the crawler also applies [Python validation rules](src/dbpedians/validator.py) |
-| The HTML profile or directory layout | [HTML renderer](src/dbpedians/site.py) and [browser assets](docs/website/) |
-| The contributor's JSON-LD template | [Template generator](docs/website/template.js); the [join form](src/dbpedians/site.py) calls it |
-| Public-field selection, normalization or candidate-link labels | [Public graph projection](src/dbpedians/export.py) and [projection tests](tests/test_dbpedians.py) |
-| Fetching, RDF parsing and source lifecycle | [Crawler](src/dbpedians/crawler.py), [parser](src/dbpedians/rdfio.py), [source state](src/dbpedians/source_state.py), and the [CLI](src/dbpedians/cli.py) |
-| Linked Data representations and dataset packaging | [CLI serialization](src/dbpedians/cli.py) and [release bundle](src/dbpedians/dataset_bundle.py) |
-| Examples, queries or deployment | [Fictional profiles](docs/examples/), [sample query](docs/query/contributors.rq), [workflows](.github/workflows/) |
+| Ontology, JSON-LD terms or validation shapes | [Ontology](vocabulary/dbpedians.ttl), [context](vocabulary/context.json), [SHACL](vocabulary/shapes.ttl); the crawler also applies [Python validation rules](pipeline/src/dbpedians/transform/validator.py) |
+| The HTML profile or directory layout | [Directory template](website/templates/directory.html), [person page](linked-data/templates/person.html), and [browser assets](website/) |
+| The contributor's JSON-LD template | [Template generator](website/js/template.js); the [join form](website/templates/join.html) calls it |
+| Public-field selection, normalization or candidate-link labels | [Current labels](refinement/rules/candidate-labels.json), [examples](refinement/examples/candidate-labels.json) and [public projection](pipeline/src/dbpedians/transform/export.py) |
+| Fetching, RDF parsing and source lifecycle | [Crawler](pipeline/src/dbpedians/extract/crawler.py), [parser](pipeline/src/dbpedians/extract/rdfio.py), [source state](pipeline/src/dbpedians/source_state.py), and the [CLI](pipeline/src/dbpedians/cli.py) |
+| Linked Data representations and dataset packaging | [Serialization](pipeline/src/dbpedians/publish/serialization.py), [representation tests](linked-data/tests/), and [release bundle](pipeline/src/dbpedians/publish/dataset_bundle.py) |
+| Examples, queries or deployment | [Fictional profiles](examples/profiles/), [sample query](examples/sparql/contributors.rq), [workflows](.github/workflows/) |
 
 The [contribution guide](CONTRIBUTING.md) explains how to test changes offline. [`input/`](input/README.md) contains historical design inputs, not current project instructions.
 
@@ -63,12 +63,12 @@ The check reports fetch, RDF parsing, and identity-link failures separately. Pas
 
 ### Run locally
 
-Requires Python 3.12 or newer:
+From the repository root, using Python 3.12 or newer:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e '.[dev]'
+pip install -e './pipeline[dev]'
 python -m pytest
 python -m dbpedians crawl --registry profiles.tsv --out build --limit 10
 python -m http.server 8000 --bind 127.0.0.1 --directory build/site
@@ -79,7 +79,7 @@ Open <http://127.0.0.1:8000/>. The crawler makes read-only HTTP requests to enab
 For a reproducible offline preview with three fictional profiles:
 
 ```bash
-python -m dbpedians crawl --fixtures --registry docs/examples/profiles.tsv --out build/demo
+python -m dbpedians crawl --fixtures --registry examples/profiles/profiles.tsv --out build/demo
 python -m http.server 8000 --bind 127.0.0.1 --directory build/demo/site
 ```
 
@@ -109,6 +109,6 @@ Later runs restore that file and omit `--initialize-state`. Keep one writer per 
 
 ### Export checks and scope
 
-The UTF-8 `.nt` exports use one triple per line and also parse as Turtle. CI tests raw and escaped Unicode with RDFLib and Oxigraph and verifies both current release downloads. For local checks, see the [SPARQL example](docs/query/contributors.rq) or install `.[shacl]` and run `pyshacl -s docs/shapes/directory.ttl build/site/data/profiles.ttl`.
+The UTF-8 `.nt` exports use one triple per line and also parse as Turtle. CI tests raw and escaped Unicode with RDFLib and Oxigraph and verifies both current release downloads. For local checks, see the [SPARQL example](examples/sparql/contributors.rq) or install `./pipeline[shacl]` and run `pyshacl -s vocabulary/shapes.ttl build/site/data/profiles.ttl`.
 
 Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians-gh.dbpedia.io/) shows build information, processing counts and links. Its workflow reads the last public crawl report, without fetching profiles or making a release. It refreshes on relevant changes to `main` or manual dispatch; the displayed data timestamp is from the crawl snapshot, not the website build. The local crawler's `build/site/` is not the Pages artifact: it contains fixture examples and full dataset files.

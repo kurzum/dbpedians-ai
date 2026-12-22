@@ -1,0 +1,9 @@
+[
+  {"url": "https://github.com/example-user", "label": "Account"},
+  {"url": "https://github.com/example-user/example-project", "label": "Candidate"},
+  {"url": "https://gitlab.com/", "label": "Candidate"},
+  {"url": "https://www.linkedin.com/in/example-user", "label": "Profile"},
+  {"url": "https://www.linkedin.com/company/example", "label": "Candidate"},
+  {"url": "https://orcid.org/0000-0000-0000-0000", "label": "Identifier reference"},
+  {"url": "https://example.test/related", "label": "Candidate"}
+]
