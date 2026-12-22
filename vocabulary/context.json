@@ -20,6 +20,7 @@
       "@type": "@id"
     },
     "name": "foaf:name",
+    "consentToStoreAndProcess": "dbpedians:consentToStoreAndProcess",
     "nick": "foaf:nick",
     "homepage": {
       "@id": "foaf:homepage",

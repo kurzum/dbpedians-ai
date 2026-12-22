@@ -40,6 +40,86 @@ def test_inputs(root):
     return rows, sources
 
 
+
+def consent_manifest(root):
+    """Separate authored fixture scenarios from the earlier acceptance manifest."""
+    with (root / "consent.tsv").open(encoding="utf-8", newline="") as stream:
+        table = csv.DictReader(stream, delimiter="\t")
+        if table.fieldnames != ["file", "slug", "storage", "check", "outcome", "status"]:
+            raise ValueError("Malformed fictional storage consent manifest")
+        rows = list(table)
+    if not rows or len({r["slug"] for r in rows}) != len(rows):
+        raise ValueError("Missing or repeated fictional consent profiles")
+    for row in rows:
+        canonical(row["slug"])
+        if (not row["slug"].startswith("test-")
+                or not re.fullmatch(r"(?:consent|valid|partial|invalid)/[a-z0-9-]+\.(?:ttl|jsonld)", row["file"])
+                or row["storage"] not in {"allow", "deny"}
+                or row["check"] not in {"storage.opt_in", "rdf.parse", "identity.webid", "person.name", "link.iri"}
+                or row["outcome"] not in {"pass", "fail"}
+                or row["status"] not in {"valid", "missing"}):
+            raise ValueError("Invalid fictional storage consent case")
+    return rows
+
+
+def consent_inputs(root):
+    rows = consent_manifest(root)
+    sources = {}
+    for row in rows:
+        source = root / row["file"]
+        if not source.resolve().is_relative_to(root.resolve()) or any(
+            folder.is_symlink() for folder in (source, source.parent)
+        ):
+            raise ValueError("Unsafe fictional consent path")
+        sources[TEST_BASE + row["file"]] = (source.read_bytes(), MEDIA[source.suffix])
+    return rows, sources
+
+
+def observed_consent_cases(rows, sources):
+    """Model the actual pre-storage decision and check on removable local fixture bytes."""
+    from ..extract.registry import Entry
+    from ..extract.snapshots import SnapshotStore
+    from ..replay import project
+    from ..transform.consent import consent_to_store
+    entries = [Entry(row["slug"], TEST_BASE + row["file"], True) for row in rows]
+    def retrieve(url):
+        data, media = sources[url]
+        return data, url, media
+
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        store = SnapshotStore(work / "raw")
+        results = project(entries, store, work / "projection", cli.context_from(None),
+                          retrieve=retrieve, approved_slugs={e.slug for e in entries},
+                          eligible=consent_to_store)
+        return {result["slug"]: (result, "allow" if store.path(result["slug"]).is_dir() else "deny")
+                for result in results}
+
+
+def render_consent_cases(rows, sources):
+    results = observed_consent_cases(rows, sources)
+    table = []
+    for row in rows:
+        result, retained = results[row["slug"]]
+        matching = [c for c in result["checks"] if c["id"] == row["check"]]
+        if (retained != row["storage"] or result["status"] != row["status"]
+                or len(matching) != 1 or matching[0]["outcome"] != row["outcome"]):
+            raise ValueError("Fictional consent check did not match the manifest")
+        check = matching[0]
+        action = {"review-storage-permission": "Review explicit storage permission",
+                  "review-source": "Review the source",
+                  "use-absolute-http-iri": "Use an absolute HTTP(S) IRI."}.get(check.get("action"), "")
+        # Link to authored public code fixtures, not to raw snapshot artifacts.
+        href = "https://github.com/kurzum/dbpedians-ai/blob/main/test-profiles/" + row["file"]
+        table.append(
+            f'<tr><th scope="row"><a href="{escape(href)}">{escape(row["slug"])}</a></th>'
+            f'<td>{escape(row["storage"])}</td><td>{escape(retained)}</td>'
+            f'<td>{escape(result["status"])}</td><td>{escape(check["priority"])} · '
+            f'{escape(check["id"])} · {escape(check["outcome"])} {escape(action)}</td>'
+            '<td>Verified</td></tr>'
+        )
+    return "\n".join(table)
+
 def observed_cases(rows, sources):
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
@@ -65,6 +145,9 @@ def publish_test_profiles(output, entries):
     test_slugs = {row["slug"].lower() for row in rows}
     if any(entry.slug.lower() in test_slugs or entry.url.startswith(TEST_BASE) for entry in entries):
         raise ValueError("Fictional profiles must not be in the public registry")
+    consent_rows, consent_sources = consent_inputs(default_assets() / "test-profiles")
+    if any(entry.slug.lower() in {r["slug"].lower() for r in consent_rows} for entry in entries):
+        raise ValueError("Fictional consent profiles must not be in the public registry")
     results = observed_cases(rows, sources)
     files = {"tests/index.html"}
     table = []
@@ -90,6 +173,7 @@ def publish_test_profiles(output, entries):
     if any("Unexpected result" in row for row in table):
         raise ValueError("Fictional profile tests did not match the manifest")
     (output / "tests" / "index.html").write_text(
-        template("website/templates/test-profiles.html", rows="\n".join(table)) + "\n", encoding="utf-8"
+        template("website/templates/test-profiles.html", rows="\n".join(table),
+                 consent_rows=render_consent_cases(consent_rows, consent_sources)) + "\n", encoding="utf-8"
     )
     return len(rows), files

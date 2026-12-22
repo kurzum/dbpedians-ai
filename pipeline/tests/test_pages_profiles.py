@@ -118,6 +118,10 @@ def test_publishes_only_exact_enabled_profiles_and_safe_graph(tmp_path):
     assert "4 registered profiles" in home and 'href="tests/"' in home
     result = (out / "tests/index.html").read_text(encoding="utf-8")
     assert result.count("As expected") == 8 and "Unexpected result" not in result
+    assert result.count(">Verified<") == 17 and 'id="storage-consent"' in result
+    assert 'href="tests/#storage-consent"' in home
+    assert "PRIVATE-OPTIN-INVALID-LINK" not in result
+    assert not (out / "tests" / "consent").exists()
     assert "Expecting property name" not in result and "not a URL" not in result
     assert len(list((out / "tests").rglob("*.ttl"))) + len(list((out / "tests").rglob("*.jsonld"))) == 8
     assert not list(out.rglob("crawl-report.json")) and not (out / "data").exists()

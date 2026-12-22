@@ -49,7 +49,7 @@ class SnapshotStore:
             return
         if self.root.exists() and any(self.root.iterdir()):
             if not self.downloaded or any(
-                child.name not in {"test-minimal", "test-unicode"} or not child.is_dir()
+                child.name not in {"test-minimal", "test-unicode", "test-opt-true-jsonld"} or not child.is_dir()
                 or child.is_symlink() or {p.name for p in child.iterdir()} != {"document", "meta.json"}
                 or any(p.is_symlink() or not p.is_file() for p in child.iterdir())
                 for child in self.root.iterdir()

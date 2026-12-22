@@ -1,0 +1,8 @@
+{
+  "@context": "https://dbpedians.dbpedia.org/v/context.json",
+  "@id": "#me",
+  "@type": "Person",
+  "name": "Fictional Opt-In",
+  "owl:sameAs": "https://dbpedians.dbpedia.org/id/test-opt-string-true#me",
+  "consentToStoreAndProcess": "true"
+}

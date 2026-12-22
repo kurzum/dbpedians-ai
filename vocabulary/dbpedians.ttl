@@ -50,3 +50,12 @@ dbpedians:contribution a rdf:Property ; rdfs:label "contribution"@en ; rdfs:isDe
 dbpedians:country a rdf:Property ; rdfs:label "country"@en ; rdfs:isDefinedBy <> .
 dbpedians:chapter a rdf:Property ; rdfs:label "chapter"@en ; rdfs:isDefinedBy <> .
 dbpedians:role a rdf:Property ; rdfs:label "role"@en ; rdfs:isDefinedBy <> .
+
+
+dbpedians:consentToStoreAndProcess
+    a owl:DatatypeProperty ;
+    rdfs:label "Consent to store and process the source profile"@en ;
+    rdfs:domain foaf:Person ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "Proposed explicit author opt-in on the verified source WebID for temporary retention and reprocessing of the entire source document. The statement alone is not informed consent or publication permission. Real source retention is disabled pending review."@en ;
+    rdfs:isDefinedBy <> .

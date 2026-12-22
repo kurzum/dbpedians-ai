@@ -71,7 +71,8 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
             raise ValueError("RDF document exceeds the size limit")
         checks.append(check(current, "pass"))
         current = "rdf.parse"
-        graph = parse(snap.payload, snap.final_url, snap.media_type, context, warnings=warnings)
+        graph = parse(snap.payload, snap.final_url, snap.media_type, context, warnings=warnings,
+                      preserve_literal_spelling=policy is not None)
         checks.append(check(current, "pass"))
         current = "identity.webid"
         person = verify_identity(graph, entry.slug, None if local else entry.url, snap.final_url)
@@ -151,7 +152,8 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
             if policy is not None and transient:
                 try:
                     old_snap = store.load(entry, allowed=permitted, now=now)
-                    old_graph = parse(old_snap.payload, old_snap.final_url, old_snap.media_type, context)
+                    old_graph = parse(old_snap.payload, old_snap.final_url, old_snap.media_type, context,
+                                      preserve_literal_spelling=True)
                     person = verify_identity(old_graph, entry.slug, entry.url, old_snap.final_url)
                     safe = policy(entry, old_graph, person)
                     if not safe:
@@ -165,4 +167,5 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
                     row.update(status="stale", served="stale", last_validated_at=item["last_validated_at"],
                                resolved_source=record["source"], rdf_sha256=item["rdf_sha256"])
                     return Attempt(row, graph, record, item, warnings, exc)
-        return Attempt(row, warnings=warnings, error=exc)
+        return Attempt(row, warnings=None if denied else warnings,
+                       error=SnapshotError("storage.denied") if denied else exc)

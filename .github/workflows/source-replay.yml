@@ -36,6 +36,7 @@ jobs:
       actions: read
     outputs:
       allowed: ${{ steps.eligibility.outputs.allowed }}
+      consent-id: ${{ steps.consent-upload.outputs.artifact-id }}
       prefix: ${{ steps.prefix.outputs.value }}
     steps:
       - name: Match the repository object format
@@ -106,6 +107,22 @@ jobs:
           path: ${{ runner.temp }}/raw/test-unicode/
           retention-days: 7
           if-no-files-found: error
+      - name: Gate raw consent fixture bytes before any artifact upload
+        run: |
+          set -euo pipefail
+          python -m dbpedians.replay seed --consent-fixtures --store "$RUNNER_TEMP/consent-raw" --out "$RUNNER_TEMP/consent-seed" --allow test-opt-true-jsonld test-opt-false test-opt-ill-typed-true
+          test -f "$RUNNER_TEMP/consent-raw/test-opt-true-jsonld/document"
+          test ! -e "$RUNNER_TEMP/consent-raw/test-opt-false"
+          test ! -e "$RUNNER_TEMP/consent-raw/test-opt-ill-typed-true"
+          test "$(find "$RUNNER_TEMP/consent-raw" -mindepth 2 -type f | wc -l)" = 2
+          echo "Actual consent gate: one allowed fictional snapshot; false and ill-typed denied, no raw files." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: consent-upload
+        with:
+          name: dbpedians-fictional-consent-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/consent-raw/test-opt-true-jsonld/
+          retention-days: 1
+          if-no-files-found: error
   replay:
     needs: seed
     if: always() && needs.seed.result == 'success'
@@ -158,6 +175,24 @@ jobs:
             python -m dbpedians.replay replay --downloaded --store "$RUNNER_TEMP/downloaded" --out "$RUNNER_TEMP/replay" --allow "${slugs[@]}"
           fi
           python -m pytest -q -s pipeline/tests/test_snapshot_replay.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dbpedians-fictional-consent-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/consent-download/test-opt-true-jsonld
+      - name: Replay actual consent artifact, then withdraw and verify no stale output
+        run: |
+          set -euo pipefail
+          python -m dbpedians.replay replay --consent-fixtures --downloaded --store "$RUNNER_TEMP/consent-download" --out "$RUNNER_TEMP/consent-replay" --allow test-opt-true-jsonld
+          jq -e '.profiles[0].status == "valid" and any(.profiles[0].checks[]; .id == "storage.opt_in" and .outcome == "pass")' "$RUNNER_TEMP/consent-replay/crawl-report.json" >/dev/null
+          python -m dbpedians.replay replay --consent-fixtures --store "$RUNNER_TEMP/consent-download" --out "$RUNNER_TEMP/consent-withdrawn" --previous-state "$RUNNER_TEMP/consent-replay/state.json" --allow --withdraw test-opt-true-jsonld
+          test ! -e "$RUNNER_TEMP/consent-download/test-opt-true-jsonld"
+          test ! -e "$RUNNER_TEMP/consent-withdrawn/site/id/test-opt-true-jsonld.ttl"
+          test ! -s "$RUNNER_TEMP/consent-withdrawn/profiles.nt"
+          echo "Actual downloaded consent snapshot replayed; withdrawal removed local bytes and approved projection." >> "$GITHUB_STEP_SUMMARY"
+      - name: Test boolean opt-in, actual fixture writes and withdrawal (no real retention)
+        run: |
+          set -euo pipefail
+          python -m pytest -q -s pipeline/tests/test_profile_cases.py -k storage_opt_in | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify exact candidate artifact IDs and prepare activation records
         if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && needs.seed.outputs.allowed != ''
@@ -184,7 +219,7 @@ jobs:
           if-no-files-found: error
   retire:
     needs: [seed, replay]
-    if: always() && needs.replay.result == 'success' && github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && needs.seed.outputs.allowed != ''
+    if: always() && needs.replay.result == 'success' && github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -203,6 +238,7 @@ jobs:
           ref: main
       - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Retire obsolete raw artifacts only after durable verified activation
+        if: needs.seed.outputs.allowed != ''
         env:
           GH_TOKEN: ${{ github.token }}
           ALLOWED: ${{ needs.seed.outputs.allowed }}
@@ -210,6 +246,21 @@ jobs:
           set -euo pipefail
           read -r -a slugs <<< "$ALLOWED"
           PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts retire --slug "${slugs[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove exact run-scoped consent proof after fixture withdrawal verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.seed.outputs.consent-id }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          expected="dbpedians-fictional-consent-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          api="/repos/$GITHUB_REPOSITORY/actions"
+          before="$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
+          jq -e --arg name "$expected" --argjson id "$ARTIFACT_ID" '[.artifacts[] | select(.id == $id and .name == $name)] | length == 1' <<< "$before" >/dev/null
+          gh api --method DELETE "$api/artifacts/$ARTIFACT_ID"
+          after="$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
+          jq -e --argjson id "$ARTIFACT_ID" --argjson after "$after" '([.artifacts[].id] | map(select(. != $id)) | sort) == ([$after.artifacts[].id] | sort)' <<< "$before" >/dev/null
+          echo "Deleted fictional consent proof artifact $ARTIFACT_ID; other artifacts unchanged." >> "$GITHUB_STEP_SUMMARY"
   withdraw:
     if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'delete-')
     runs-on: ubuntu-latest
