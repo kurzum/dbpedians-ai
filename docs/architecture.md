@@ -30,7 +30,7 @@ Old nested profile file URLs are not Pages aliases: a same-slug directory can ma
 route redirect to a trailing slash. Source validation and public profile publication remain separate.
 
 The website displays the checkpoint selected at deployment, not a live fetch. Relevant pushes to main,
-a successful scheduled or manually dispatched crawl on the trusted main branch, or a manual Pages
+a successful scheduled or explicitly requested crawl (manual dispatch or a change to `.github/crawl-request`) on the trusted main branch, or a manual Pages
 deployment pick up the current checkpoint. This does not start another crawl or publish a release.
 The eight fictional inputs run through the normal source validation offline, then the manifest-listed
 inputs and safe test outcomes are published under `/tests/` independently of community state.
