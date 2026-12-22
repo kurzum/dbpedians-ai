@@ -81,7 +81,9 @@ dd {{ margin-inline-start: 0; overflow-wrap: anywhere; }}
 <dt>Latest successful source retrieval in this snapshot (UTC)</dt><dd>{last_data}</dd>
 </dl>
 <h2>Profile processing</h2>
-<p>{len(rows)} registry entries in the crawl snapshot.</p>
+<p>{len(rows)} registry entries in the crawl snapshot. This snapshot was built separately from
+the website, so its counts and timestamps may reflect an earlier registry or code revision.</p>
+<p><a href="{REPO}/blob/{state_revision}/crawl-report.json">Public crawl report for this snapshot</a></p>
 <ul>{status}</ul>
 <h2>Resources</h2>
 <ul>
