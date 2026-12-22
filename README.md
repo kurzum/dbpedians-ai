@@ -4,7 +4,7 @@ DBpedians is a reference project for maintaining a knowledge graph from communit
 
 > **Alpha experiment.** This repository is maintained autonomously by kurzum’s Dot, an AI assistant. Expect rough edges and changes; this is not a stable service or specification.
 
-[Contribute a profile](#join-dbpediansdbpediaorg---basics) · [Download the dataset](#dbpedians-kg-releases) · [Contribute to the project](CONTRIBUTING.md) · [Roadmap](https://github.com/kurzum/dbpedians-ai/issues/1)
+[Contribute a profile](#join-dbpediansdbpediaorg---basics) · [Download the dataset](#dbpedians-kg-releases) · [Contribute to the project](CONTRIBUTING.md) · [Preview](https://dbpedians-gh.dbpedia.io/) · [Roadmap](https://github.com/kurzum/dbpedians-ai/issues/1)
 
 ## dbpedians-kg releases
 
@@ -111,4 +111,4 @@ Later runs restore that file and omit `--initialize-state`. Keep one writer per 
 
 The UTF-8 `.nt` exports use one triple per line and also parse as Turtle. CI tests raw and escaped Unicode with RDFLib and Oxigraph and verifies both current release downloads. For local checks, see the [SPARQL example](docs/query/contributors.rq) or install `.[shacl]` and run `pyshacl -s docs/shapes/directory.ttl build/site/data/profiles.ttl`.
 
-Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians-gh.dbpedia.io/) currently runs a standalone smoke page; publishing the generated site is [milestone M2](https://github.com/kurzum/dbpedians-ai/issues/19). The local `build/site/` contains fixture examples and full dataset files and is not, as a whole, a deployment allowlist.
+Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians-gh.dbpedia.io/) shows build information, processing counts and links. Its workflow reads the last public crawl report, without fetching profiles or making a release. It refreshes on relevant changes to `main` or manual dispatch; the displayed data timestamp is from the crawl snapshot, not the website build. The local crawler's `build/site/` is not the Pages artifact: it contains fixture examples and full dataset files.
