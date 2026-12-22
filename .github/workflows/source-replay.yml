@@ -16,7 +16,7 @@ on:
       operation:
         description: Replace, replay or delete fictional artifacts
         type: choice
-        options: [replace-both, replay-current, delete-test-minimal, delete-test-unicode]
+        options: [replace-both, reauthorize-both, replay-current, delete-test-minimal, delete-test-unicode]
         default: replace-both
 
 permissions:
@@ -27,45 +27,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  prune:
-    # Never authorize artifact deletion in PR jobs, forks, or other branches.
-    if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.operation != 'replay-current'))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - name: Match the repository object format
-        run: |
-          case "${#GITHUB_SHA}" in
-            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
-            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
-            *) exit 1 ;;
-          esac
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: main
-      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Delete exact previous fictional artifacts by ID, verify sibling unchanged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation || 'replace-both' }}
-        run: |
-          set -euo pipefail
-          case "$OPERATION" in
-            replace-both) set -- test-minimal test-unicode ;;
-            delete-test-minimal) set -- test-minimal ;;
-            delete-test-unicode) set -- test-unicode ;;
-            *) exit 1 ;;
-          esac
-          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts "$@" | tee -a "$GITHUB_STEP_SUMMARY"
   seed:
-    needs: prune
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.prune.result == 'success' || needs.prune.result == 'skipped') && (github.event_name != 'workflow_dispatch' || inputs.operation == 'replace-both')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_dispatch' || (inputs.operation == 'replace-both' || inputs.operation == 'reauthorize-both'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      allowed: ${{ steps.eligibility.outputs.allowed }}
       prefix: ${{ steps.prefix.outputs.value }}
     steps:
       - name: Match the repository object format
@@ -91,26 +61,46 @@ jobs:
       - run: python -m pip install ./pipeline
       - id: prefix
         run: |
-          if [[ "$GITHUB_REPOSITORY" == kurzum/dbpedians-ai && "$GITHUB_REF" == refs/heads/main ]]; then
-            echo "value=dbpedians-fixture-replay-current-" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=dbpedians-fixture-replay-$GITHUB_RUN_ID-" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Explicitly fetch only manifest-listed fictional documents
+          echo "value=dbpedians-fixture-replay-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-" >> "$GITHUB_OUTPUT"
+      - id: eligibility
+        name: Preserve withdrawal; determine explicitly eligible fixture sources before seed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'replace-both' }}
         run: |
-          python -m dbpedians.replay seed --store "$RUNNER_TEMP/raw" --out "$RUNNER_TEMP/seed" --allow test-minimal test-unicode
-          test -f "$RUNNER_TEMP/raw/test-minimal/document"
-          test -f "$RUNNER_TEMP/raw/test-unicode/document"
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" == kurzum/dbpedians-ai && "$GITHUB_REF" == refs/heads/main && "$OPERATION" != reauthorize-both ]]; then
+            allowed="$(python -m dbpedians.extract.fixture_artifacts eligible --slug test-minimal test-unicode)"
+          else
+            allowed="test-minimal test-unicode"
+          fi
+          echo "allowed=$allowed" >> "$GITHUB_OUTPUT"
+      - name: Explicitly fetch only permitted manifest-listed fictional documents
+        env:
+          ALLOWED: ${{ steps.eligibility.outputs.allowed }}
+        run: |
+          set -euo pipefail
+          read -r -a slugs <<< "$ALLOWED"
+          python -m dbpedians.replay seed --store "$RUNNER_TEMP/raw" --out "$RUNNER_TEMP/seed" --allow "${slugs[@]}"
+          for slug in test-minimal test-unicode; do
+            if [[ " $ALLOWED " == *" $slug "* ]]; then
+              test -f "$RUNNER_TEMP/raw/$slug/document"
+            else
+              test ! -e "$RUNNER_TEMP/raw/$slug"
+            fi
+          done
           test ! -e "$RUNNER_TEMP/raw/test-links"
-          test "$(find "$RUNNER_TEMP/raw" -mindepth 2 -type f | wc -l)" = 4
-          echo "Two permitted fictional snapshots, one denied: no denied raw write." >> "$GITHUB_STEP_SUMMARY"
+          test "$(find "$RUNNER_TEMP/raw" -mindepth 2 -type f | wc -l)" = "$((2 * ${#slugs[@]}))"
+          echo "Eligible fictional snapshots: $ALLOWED; denied or withdrawn sources not stored." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: contains(steps.eligibility.outputs.allowed, 'test-minimal')
         with:
           name: ${{ steps.prefix.outputs.value }}test-minimal
           path: ${{ runner.temp }}/raw/test-minimal/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: contains(steps.eligibility.outputs.allowed, 'test-unicode')
         with:
           name: ${{ steps.prefix.outputs.value }}test-unicode
           path: ${{ runner.temp }}/raw/test-unicode/
@@ -119,6 +109,9 @@ jobs:
   replay:
     needs: seed
     if: always() && needs.seed.result == 'success'
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -144,19 +137,123 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install './pipeline[dev]'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: contains(needs.seed.outputs.allowed, 'test-minimal')
         with:
           name: ${{ needs.seed.outputs.prefix }}test-minimal
           path: ${{ runner.temp }}/downloaded/test-minimal
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: contains(needs.seed.outputs.allowed, 'test-unicode')
         with:
           name: ${{ needs.seed.outputs.prefix }}test-unicode
           path: ${{ runner.temp }}/downloaded/test-unicode
       - name: Prove offline replay and graph change from downloaded originals
         env:
-          DBPEDIANS_FIXTURE_ARTIFACTS: ${{ runner.temp }}/downloaded
+          ALLOWED: ${{ needs.seed.outputs.allowed }}
         run: |
           set -euo pipefail
+          read -r -a slugs <<< "$ALLOWED"
+          if [[ "$ALLOWED" == "test-minimal test-unicode" ]]; then
+            export DBPEDIANS_FIXTURE_ARTIFACTS="$RUNNER_TEMP/downloaded"
+          else
+            python -m dbpedians.replay replay --downloaded --store "$RUNNER_TEMP/downloaded" --out "$RUNNER_TEMP/replay" --allow "${slugs[@]}"
+          fi
           python -m pytest -q -s pipeline/tests/test_snapshot_replay.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify exact candidate artifact IDs and prepare activation records
+        if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && needs.seed.outputs.allowed != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOWED: ${{ needs.seed.outputs.allowed }}
+        run: |
+          set -euo pipefail
+          read -r -a slugs <<< "$ALLOWED"
+          python -m dbpedians.extract.fixture_artifacts verify --slug "${slugs[@]}" --root "$RUNNER_TEMP/activation" --downloaded "$RUNNER_TEMP/downloaded" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && contains(needs.seed.outputs.allowed, 'test-minimal')
+        with:
+          name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-test-minimal
+          path: ${{ runner.temp }}/activation/test-minimal/activation.json
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && contains(needs.seed.outputs.allowed, 'test-unicode')
+        with:
+          name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-test-unicode
+          path: ${{ runner.temp }}/activation/test-unicode/activation.json
+          retention-days: 7
+          if-no-files-found: error
+  retire:
+    needs: [seed, replay]
+    if: always() && needs.replay.result == 'success' && github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && needs.seed.outputs.allowed != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Match the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: main
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Retire obsolete raw artifacts only after durable verified activation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOWED: ${{ needs.seed.outputs.allowed }}
+        run: |
+          set -euo pipefail
+          read -r -a slugs <<< "$ALLOWED"
+          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts retire --slug "${slugs[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+  withdraw:
+    if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'delete-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Match the repository object format
+        run: |
+          case "${#GITHUB_SHA}" in
+            64) echo GIT_DEFAULT_HASH=sha256 >> "$GITHUB_ENV" ;;
+            40) echo GIT_DEFAULT_HASH=sha1 >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: main
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - id: target
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            delete-test-minimal) slug=test-minimal ;;
+            delete-test-unicode) slug=test-unicode ;;
+            *) exit 1 ;;
+          esac
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts tombstone --slug "$slug" --root "$RUNNER_TEMP/activation"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.target.outputs.slug }}
+          path: ${{ runner.temp }}/activation/${{ steps.target.outputs.slug }}/activation.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove targeted source after durable withdrawal tombstone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLUG: ${{ steps.target.outputs.slug }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts retire --slug "$SLUG" | tee -a "$GITHUB_STEP_SUMMARY"
 
   replay-current:
     if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'replay-current'
@@ -182,38 +279,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install './pipeline[dev]'
-      - id: select
-        name: Select exactly one unexpired artifact from each trusted previous run
+      - name: Restore exactly the selected verified artifacts by ID
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          PYTHONPATH=pipeline/src python -m dbpedians.extract.fixture_artifacts --list-current > "$RUNNER_TEMP/runs.json"
-          echo "minimal=$(jq -er '."test-minimal"' "$RUNNER_TEMP/runs.json")" >> "$GITHUB_OUTPUT"
-          echo "unicode=$(jq -er '."test-unicode"' "$RUNNER_TEMP/runs.json")" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: steps.select.outputs.minimal != ''
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.select.outputs.minimal }}
-          name: dbpedians-fixture-replay-current-test-minimal
-          path: ${{ runner.temp }}/downloaded/test-minimal
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: steps.select.outputs.unicode != ''
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.select.outputs.unicode }}
-          name: dbpedians-fixture-replay-current-test-unicode
-          path: ${{ runner.temp }}/downloaded/test-unicode
+          python -m dbpedians.extract.fixture_artifacts restore --slug test-minimal test-unicode --root "$RUNNER_TEMP/downloaded" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay downloaded inputs with current code; report missing or expired inputs
         run: |
           set -euo pipefail
           python -m dbpedians.replay replay --downloaded --store "$RUNNER_TEMP/downloaded" --out "$RUNNER_TEMP/replay" --allow test-minimal test-unicode
           jq -r '.profiles[] | "\(.slug): \(.status)"' "$RUNNER_TEMP/replay/crawl-report.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Prove the same before/after change from previous-run artifacts
-        if: steps.select.outputs.minimal != '' && steps.select.outputs.unicode != ''
         env:
           DBPEDIANS_FIXTURE_ARTIFACTS: ${{ runner.temp }}/downloaded
         run: |
           set -euo pipefail
-          python -m pytest -q -s pipeline/tests/test_snapshot_replay.py -k downloaded_artifact_replay | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -f "$RUNNER_TEMP/downloaded/test-minimal/document" && -f "$RUNNER_TEMP/downloaded/test-unicode/document" ]]; then
+            python -m pytest -q -s pipeline/tests/test_snapshot_replay.py -k downloaded_artifact_replay | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

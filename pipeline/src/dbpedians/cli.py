@@ -10,10 +10,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from rdflib.exceptions import ParserError
-from rdflib import Graph, URIRef
+from rdflib import Graph
 
 from .extract.crawler import MAX_BYTES, fetch
-from .transform.export import export_person, normalize_projection
+from .transform.export import export_person
+from .transform.process import eligibility_scope, process_entry
+from .extract.snapshots import Snapshot
 from .extract.rdfio import parse
 from .assets import input_roots, modern_assets, resolve_assets
 from .publish.report import write_report
@@ -59,8 +61,14 @@ def readable_error(exc: Exception) -> str:
     return f"Profile could not be processed ({type(exc).__name__})"
 
 
-def crawl(args, *, retrieve=None):
+def crawl(args, *, retrieve=None, policy=None, raw_store=None, approved_slugs=None, projection=export_person):
     retrieve = fetch if retrieve is None else retrieve
+    if policy is not None:
+        if raw_store is None or not callable(policy):
+            raise ValueError("Explicit snapshot eligibility configuration is required")
+        approved_slugs = eligibility_scope(approved_slugs)
+    elif raw_store is not None or approved_slugs is not None:
+        raise ValueError("Explicit snapshot eligibility configuration is required")
     assets = resolve_assets(args.assets)
     source_roots = input_roots(assets)
     registry = args.registry.resolve()
@@ -101,6 +109,10 @@ def crawl(args, *, retrieve=None):
     accepted = []
     context = context_from(assets)
     entries = read_registry(registry, local=args.fixtures)
+    if policy is not None and args.limit is None:
+        if not approved_slugs <= {e.slug for e in entries}:
+            raise ValueError("Eligibility includes an unregistered source")
+        raw_store.retain({e.slug for e in entries if e.enabled and e.slug in approved_slugs})
     enabled_count = 0
     for entry in entries:
         base = {"slug": entry.slug, "source": entry.url}
@@ -112,57 +124,38 @@ def crawl(args, *, retrieve=None):
             continue
         enabled_count += 1
         stamp = datetime.now(timezone.utc).isoformat()
-        warnings = None if args.public_status else []
-        try:
+        def read(current):
             if args.fixtures:
-                if not entry.url.startswith("./"):
+                if not current.url.startswith("./"):
                     raise ValueError("Fixture mode never fetches URLs")
-                location = (registry.parent / entry.url).resolve()
+                location = (registry.parent / current.url).resolve()
                 if not location.is_relative_to(registry.parent):
                     raise ValueError("Local fixture is outside the registry directory")
                 payload = local_payload(location)
                 resolved = "https://example.test/" + location.relative_to(registry.parent).as_posix()
                 media = ""
             else:
-                payload, resolved, media = retrieve(entry.url)
-            graph = parse(bounded(payload), resolved, media, context, warnings=warnings)
-            person = (validate(graph, entry.slug) if args.fixtures
-                      else validate_source(graph, entry.slug, entry.url, resolved))
-            artifact, record = export_person(
-                graph, person, entry.slug, resolved, registered_source=None if args.fixtures else entry.url,
-                warnings=warnings)
-        except Exception as exc:
-            row = {**base, "checked_at": stamp, "status": "invalid"}
-            if not args.public_status:
-                detail = readable_error(exc)[:360]
-                print(f"{entry.slug}: {detail}", file=sys.stderr)
-                row["reason"] = detail
+                payload, resolved, media = retrieve(current.url)
+            return Snapshot(bounded(payload), current.url, resolved, datetime.fromisoformat(stamp), media)
+        outcome = process_entry(entry, read, context, now=datetime.fromisoformat(stamp),
+                                policy=policy, store=raw_store,
+                                permitted=policy is None or entry.slug in approved_slugs,
+                                previous=previous.get(entry.slug), projection=projection,
+                                local=args.fixtures)
+        row = outcome.row
+        if outcome.error is not None and not args.public_status:
+            detail = readable_error(outcome.error)[:360]
+            print(f"{entry.slug}: {detail}", file=sys.stderr)
+            row["reason"] = detail
+        if not args.public_status and outcome.warnings:
+            row["warnings"] = outcome.warnings
+        if outcome.item is not None:
+            accepted.append((entry.slug, outcome.graph, outcome.record))
             if state_path:
-                old = previous.get(entry.slug)
-                row["status"] = "missing"
-                if old is not None and old.get("registry_source") == entry.url:
-                    artifact, record = source_state.restore(entry.slug, old)
-                    # Restore and verify saved bytes first, then upgrade the public links
-                    # without treating an outage as a new successful fetch.
-                    document = record["source"] if args.fixtures else old["registry_source"]
-                    if normalize_projection(artifact, URIRef(record["id"]), URIRef(record["webid"]), document):
-                        old = source_state.snapshot(entry.slug, old["registry_source"],
-                                                    old["last_validated_at"], artifact, record)
-                    accepted.append((entry.slug, artifact, record))
-                    new_state[entry.slug] = old
-                    row.update(status="stale", last_validated_at=old["last_validated_at"],
-                               resolved_source=record["source"], rdf_sha256=old["rdf_sha256"])
-            result.append(row)
-        else:
-            accepted.append((entry.slug, artifact, record))
-            row = {**base, "checked_at": stamp, "retrieved_at": stamp, "resolved_source": resolved, "status": "valid"}
-            if warnings:
-                row["warnings"] = warnings
-            if state_path:
-                item = source_state.snapshot(entry.slug, entry.url, stamp, artifact, record)
-                new_state[entry.slug] = item
-                row.update(last_validated_at=stamp, rdf_sha256=item["rdf_sha256"])
-            result.append(row)
+                new_state[entry.slug] = outcome.item
+        elif not state_path:
+            row["status"] = "invalid"
+        result.append(row)
     total = sum(row["status"] == "invalid" for row in result)
     write_report(report, result, len(accepted), total, stateful=state_path is not None,
                  public=args.public_status)
@@ -219,7 +212,7 @@ def preflight(args):
     return 0
 
 
-def main(argv=None, *, retrieve=None):
+def main(argv=None, *, retrieve=None, policy=None, raw_store=None, approved_slugs=None, projection=export_person):
     cli = argparse.ArgumentParser(prog="dbpedians")
     actions = cli.add_subparsers(dest="action", required=True)
     run = actions.add_parser("crawl", help="build the directory and an RDF export")
@@ -247,7 +240,8 @@ def main(argv=None, *, retrieve=None):
     args = cli.parse_args(argv)
     try:
         if args.action == "crawl":
-            return crawl(args, retrieve=retrieve)
+            return crawl(args, retrieve=retrieve, policy=policy, raw_store=raw_store,
+                         approved_slugs=approved_slugs, projection=projection)
         if args.action == "preflight":
             return preflight(args)
         graph = parse(bounded(local_payload(args.file)), args.source, "", context_from(args.assets))
