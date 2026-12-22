@@ -16,7 +16,7 @@ from rdflib.compare import isomorphic
 from rdflib.namespace import DCTERMS, FOAF, OWL, RDFS, SH
 
 from dbpedians import cli
-from dbpedians.extract.rdfio import CANONICAL_CONTEXT, LEGACY_CONTEXTS, PREVIEW_CONTEXT, parse
+from dbpedians.extract.rdfio import CANONICAL_CONTEXT, LEGACY_CONTEXTS, RETIRED_PREVIEW_CONTEXT, parse
 from dbpedians.transform.validator import D, validate_source
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +50,7 @@ class VocabularyTests(unittest.TestCase):
         expected.add((PERSON, OWL.sameAs, DBPID))
         expected.add((PERSON, RDFS.seeAlso, URIRef("https://example.test/more")))
         self.assertTrue(isomorphic(clean, expected))
-        for url in (CANONICAL_CONTEXT, PREVIEW_CONTEXT, *sorted(LEGACY_CONTEXTS)):
+        for url in (CANONICAL_CONTEXT, RETIRED_PREVIEW_CONTEXT, *sorted(LEGACY_CONTEXTS)):
             with self.subTest(url=url):
                 graph = self.parse_profile(url)
                 self.assertTrue(isomorphic(clean, graph))

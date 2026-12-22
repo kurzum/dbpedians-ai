@@ -36,7 +36,7 @@ Remove the xfail guard when implemented. Keep raw values out of public diagnosti
 
 ## Live checks
 
-All JSON-LD fixtures reference [the preview context](https://dbpedians-gh.dbpedia.io/v/context.json).
+All JSON-LD fixtures reference [the canonical context](https://dbpedians.dbpedia.org/v/context.json).
 Check the deployed context independently of the bundled copy now:
 
 ```sh

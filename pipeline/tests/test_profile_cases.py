@@ -11,12 +11,12 @@ from rdflib.namespace import FOAF, OWL, RDFS
 
 from dbpedians import cli
 from dbpedians.extract.crawler import fetch
-from dbpedians.extract.rdfio import PREVIEW_CONTEXT
+from dbpedians.extract.rdfio import CANONICAL_CONTEXT
 from dbpedians.extract.registry import canonical, read_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = ROOT / "test-profiles"
-BASE = "https://dbpedians-gh.dbpedia.io/tests/"
+BASE = "https://dbpedians.dbpedia.org/tests/"
 LIVE = os.getenv("DBPEDIANS_LIVE_TESTS") == "1"
 with (CASES / "manifest.tsv").open(encoding="utf-8") as stream:
     ROWS = list(csv.DictReader(stream, delimiter="\t"))
@@ -33,14 +33,14 @@ def test_manifest():
     for row in ROWS:
         assert row["outcome"] in {"accept", "partial", "reject"}
         if row["file"].endswith(".jsonld"):
-            assert PREVIEW_CONTEXT in (CASES / row["file"]).read_text(encoding="utf-8")
+            assert CANONICAL_CONTEXT in (CASES / row["file"]).read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(not LIVE, reason="opt-in Pages check")
 def test_published_context():
     # Check the published document independently of the parser's bundled context.
-    with urlopen(PREVIEW_CONTEXT, timeout=15) as response:
-        assert response.status == 200 and response.url == PREVIEW_CONTEXT
+    with urlopen(CANONICAL_CONTEXT, timeout=15) as response:
+        assert response.status == 200 and response.url == CANONICAL_CONTEXT
         assert response.headers.get_content_type() in {"application/json", "application/ld+json"}
         assert json.load(response) == json.loads((ROOT / "vocabulary/context.json").read_bytes())
 

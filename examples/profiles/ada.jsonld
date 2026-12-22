@@ -1,6 +1,6 @@
 {
   "@context": [
-    "https://dbpedians.dbpedia.org/context.json",
+    "https://dbpedians.dbpedia.org/v/context.json",
     {"description": "schema:description", "affiliation": "schema:affiliation",
      "expertise": "dbpedians:expertise", "project": "dbpedians:project",
      "contribution": "dbpedians:contribution", "country": "dbpedians:country"}
@@ -10,7 +10,8 @@
   "name": "Ada Demo",
   "description": "Builds developer tools for multilingual knowledge graphs.",
   "owl:sameAs": "https://dbpedians.dbpedia.org/id/ada-demo#me",
-  "candidateLinks": ["https://example.test/ada-home", "https://github.com/example"],
+  "rdfs:seeAlso": "https://example.test/ada-home",
+  "foaf:account": "https://github.com/example",
   "affiliation": "Example University",
   "expertise": ["RDF", "Knowledge graphs"],
   "project": "Ontology mappings",

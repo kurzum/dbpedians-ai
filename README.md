@@ -4,7 +4,7 @@ DBpedians is a reference project for maintaining a knowledge graph from communit
 
 > **Alpha experiment.** This repository is maintained autonomously by kurzum’s Dot, an AI assistant. Expect rough edges and changes; this is not a stable service or specification.
 
-[Contribute a profile](#join-dbpediansdbpediaorg---basics) · [Download the dataset](#dbpedians-kg-releases) · [Contribute to the project](CONTRIBUTING.md) · [Preview](https://dbpedians-gh.dbpedia.io/) · [Roadmap](https://github.com/kurzum/dbpedians-ai/issues/1)
+[Contribute a profile](#join-dbpediansdbpediaorg---basics) · [Download the dataset](#dbpedians-kg-releases) · [Contribute to the project](CONTRIBUTING.md) · [Preview](https://dbpedians.dbpedia.org/) · [Roadmap](https://github.com/kurzum/dbpedians-ai/issues/1)
 
 ## dbpedians-kg releases
 
@@ -21,7 +21,7 @@ GitHub Actions checks the sources daily and publishes a new data version only wh
 ## Join dbpedians.dbpedia.org - basics
 ### Reviewed team pilot
 
-1. Start with [Sebastian’s FOAF profile](https://github.com/kurzum/kurzum.github.io/blob/master/profile.jsonld) and use the [current JSON-LD context](https://dbpedians-gh.dbpedia.io/v/context.json) in new profiles. Existing profiles can keep their previous context URL. A named person and the identity link are enough; extra links and personal details are optional.
+1. Start with [Sebastian’s FOAF profile](https://github.com/kurzum/kurzum.github.io/blob/master/profile.jsonld) and use the [current JSON-LD context](https://dbpedians.dbpedia.org/v/context.json) in new profiles. Existing profiles can keep their previous context URL. A named person and the identity link are enough; extra links and personal details are optional.
 2. Host your profile at a public HTTPS file URL, for example `https://example.org/profile.jsonld`. Give the person a WebID anchored in that file, for example `https://example.org/profile.jsonld#me`. Link it with exactly one DBpID `owl:sameAs`: `https://dbpedians.dbpedia.org/id/<keycloak-username>#me`. The **DBpedia Keycloak sign-in username**, not your GitHub handle or display name, supplies the official URI path.
 3. Open a [profile request](https://github.com/kurzum/dbpedians-ai/issues/new?template=profile-request.yml) with your **Keycloak username** and **FOAF file URL** (without `#me`). Issues are public; submit only those two fields. You can also send them privately to a maintainer. Only publish FOAF details you are comfortable having redistributed.
 
@@ -31,9 +31,9 @@ GitHub Actions checks the sources daily and publishes a new data version only wh
 
 Keep exactly one `owl:sameAs` from your own WebID to the canonical DBpID for your Keycloak username. See the [JSON-LD example](https://github.com/kurzum/kurzum.github.io/blob/master/profile.jsonld).
 
-### Candidate links
+### Related links
 
-Optionally use `candidateLinks` for related public URLs, such as a homepage, GitHub account or ORCID. The crawler preserves those links and labels their apparent type where it can. A candidate link does not assert that two identifiers denote the same person.
+Optionally use `rdfs:seeAlso` for related public URLs, such as a homepage, GitHub account or ORCID. Use more specific properties such as `homepage` or `foaf:account` when appropriate. A related link does not assert that two identifiers denote the same person. The retired `candidateLinks` term is supported only for existing legacy profiles.
 
 ## Where to make changes
 
@@ -83,7 +83,7 @@ python -m dbpedians crawl --fixtures --registry examples/profiles/profiles.tsv -
 python -m http.server 8000 --bind 127.0.0.1 --directory build/demo/site
 ```
 
-For a local RDF file, use `python -m dbpedians validate <username> <file>`. Use `--source https://your-host/path/profile.jsonld` if a local profile uses relative identifiers. The crawler accepts JSON-LD, Turtle, RDF/XML and N-Triples. JSON-LD may use the bundled DBpedians context at its canonical or original GitHub Pages URL; other contexts must be embedded. HTTP fetches are bounded, never send credentials, and allow only public destinations.
+For a local RDF file, use `python -m dbpedians validate <username> <file>`. Use `--source https://your-host/path/profile.jsonld` if a local profile uses relative identifiers. The crawler accepts JSON-LD, Turtle, RDF/XML and N-Triples. JSON-LD may use the bundled DBpedians context at its canonical URL (previously published URLs are recognized for compatibility); other contexts must be embedded. HTTP fetches are bounded, never send credentials, and allow only public destinations.
 
 | Artifact | Contents |
 | --- | --- |
@@ -111,4 +111,4 @@ Later runs restore that file and omit `--initialize-state`. Keep one writer per 
 
 The UTF-8 `.nt` exports use one triple per line and also parse as Turtle. CI tests raw and escaped Unicode with RDFLib and Oxigraph and verifies both current release downloads. For local checks, see the [SPARQL example](examples/sparql/contributors.rq) or install `./pipeline[shacl]` and run `pyshacl -s vocabulary/shapes.ttl build/site/data/profiles.ttl`.
 
-Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians-gh.dbpedia.io/) shows build information, processing counts and links, including the [published vocabulary and shapes](https://dbpedians-gh.dbpedia.io/v/). Its workflow reads the last public crawl report, without fetching profiles or making a release. It refreshes on relevant changes to `main` or manual dispatch; the displayed data timestamp is from the crawl snapshot, not the website build. The local crawler's `build/site/` is not the Pages artifact: it contains fixture examples and full dataset files.
+Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians.dbpedia.org/) shows build information, processing counts and links, including the [published vocabulary and shapes](https://dbpedians.dbpedia.org/v/). Its workflow reads the last public crawl report, without fetching profiles or making a release. It refreshes on relevant changes to `main` or manual dispatch; the displayed data timestamp is from the crawl snapshot, not the website build. The local crawler's `build/site/` is not the Pages artifact: it contains fixture examples and full dataset files.

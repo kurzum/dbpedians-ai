@@ -1,5 +1,5 @@
 {
-  "@context": "https://dbpedians.dbpedia.org/context.json",
+  "@context": "https://dbpedians.dbpedia.org/v/context.json",
   "@id": "https://example.test/sam.jsonld#me",
   "@type": "Person",
   "name": "Sam Demo",

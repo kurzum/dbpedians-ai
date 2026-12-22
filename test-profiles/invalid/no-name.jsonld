@@ -1,5 +1,5 @@
 {
-  "@context": "https://dbpedians-gh.dbpedia.io/v/context.json",
+  "@context": "https://dbpedians.dbpedia.org/v/context.json",
   "@id": "#me",
   "@type": "Person",
   "owl:sameAs": "https://dbpedians.dbpedia.org/id/test-name#me"
