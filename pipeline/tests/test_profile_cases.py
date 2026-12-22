@@ -160,7 +160,9 @@ def test_private_diagnostics_are_actionable_and_not_in_public_report(crawl, tmp_
     out = tmp_path / "public.json"
     write_report(out, list(reports.values()), 4, 0, stateful=True, public=True)
     public = out.read_text(encoding="utf-8")
-    assert '"warnings"' not in public and '"reason"' not in public
+    assert '"warnings"' not in public
+    assert all("reason" not in row for row in json.loads(public)["profiles"])
+    assert '"reason": "rdf.parse.failed"' in public
     assert "candidateLinks" not in public and "not a URL" not in public
 
 

@@ -98,8 +98,22 @@ class SnapshotStore:
                 "media_type": snapshot.media_type,
                 "sha256": hashlib.sha256(snapshot.payload).hexdigest(),
             }, indent=2) + "\n", encoding="utf-8")
-            self.remove(entry.slug)
-            pending.replace(self.path(entry.slug))
+            # Verify staged bytes before switching; an interrupted rename must
+            # never retire the previous eligible directory.
+            meta = json.loads((pending / "meta.json").read_bytes())
+            if (meta["sha256"] != hashlib.sha256((pending / "document").read_bytes()).hexdigest()
+                    or meta["slug"] != entry.slug or meta["source"] != entry.url):
+                raise SnapshotError("snapshot.invalid")
+            current = self.path(entry.slug)
+            backup = Path(tmp) / "previous"
+            if current.exists():
+                current.replace(backup)
+            try:
+                pending.replace(current)
+            except Exception:
+                if backup.exists():
+                    backup.replace(current)
+                raise
 
     def load(self, entry, *, allowed=False, now=None):
         if not allowed or not entry.enabled:

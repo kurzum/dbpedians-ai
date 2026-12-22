@@ -1,5 +1,6 @@
 """Parse supported RDF formats without implicit network access."""
 import json
+import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -83,4 +84,12 @@ def parse(data: bytes, source: str, media: str, context: dict, *, warnings: list
         if warnings is not None:
             check_removed_term(document, warnings)
         data = json.dumps(document).encode()
-    return Graph().parse(data=data, format=fmt, publicID=source)
+    # RDFLib logs rejected IRIs verbatim; diagnostics must expose only our safe
+    # codes. Keep parser exceptions for maintainer preflight, not log payloads.
+    logger = logging.getLogger("rdflib")
+    old_level = logger.level
+    logger.setLevel(logging.CRITICAL + 1)
+    try:
+        return Graph().parse(data=data, format=fmt, publicID=source)
+    finally:
+        logger.setLevel(old_level)

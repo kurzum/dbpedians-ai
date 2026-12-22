@@ -56,14 +56,26 @@ The test-only nickname rule proves a previously omitted triple can be recovered;
 change production nickname publication. The release bundle is built locally for verification,
 not published as a release. The graph digest decides changed versus unchanged.
 
-On trusted main only, replacing fixture artifacts deletes older exact-name artifacts by ID,
-after verifying the owning run and workflow, and checks the result before uploading new data.
-PR artifacts are run-scoped, expire after seven days and cannot delete trusted artifacts.
+On trusted main only, upload new fictional documents under unique candidate names.
+The second job downloads and verifies their original bytes, metadata, eligibility and offline
+projection. Only then does it upload a small immutable per-source activation record naming
+the exact verified artifact ID, SHA-256 of both the document and its metadata. Selection
+consults the latest trusted activation record (workflow run number and attempt); an upload
+without activation is never current. The final job verifies the record and deletes obsolete
+raw artifacts by exact ID. A failed/interrupted upload or verification leaves the previous
+selection and sibling untouched. If cleanup is interrupted, the activation record still
+selects only the new verified artifact. The first legacy current artifact can be selected
+until the first activation. Activation records contain no raw data and expire in seven days,
+after their corresponding original. Do not manually delete activation records; use the
+workflow's withdrawal operation, which writes a tombstone before removing the source's raw artifacts.
+PR artifacts are run-scoped, expire after seven days and cannot activate or delete trusted artifacts.
 Run the workflow manually on main with `replay-current` to select the previous unexpired
-artifacts without fetching their source again, or `delete-test-minimal` / `delete-test-unicode`
-to remove only one current fictional source and verify the other remains. `replace-both`
-explicitly seeds the two fictional sources again. Duplicate current artifacts block selection;
-missing or expired documents never trigger a source fetch or older-copy fallback.
+verified artifacts without fetching their source again, or `delete-test-minimal` /
+`delete-test-unicode` to write the targeted withdrawal marker, remove only that source and
+verify the other remains. Routine pushes and `replace-both` replace only existing current
+sources. A withdrawal or expiry therefore prevents new raw storage even after its marker expires.
+The separate explicit `reauthorize-both` operation reauthorizes the two fictional sources only. Ambiguous or corrupt activation records block selection; missing, expired
+or withdrawn documents never trigger a source fetch or older-copy fallback.
 Artifact expiry is checked both through GitHub and from the stored original retrieval time.
 See [GitHub artifact access](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts):
 signed-in repository readers may download these artifacts. Only fictional source files are
@@ -79,12 +91,11 @@ python -m pytest -q -s pipeline/tests/test_snapshot_replay.py
 ```
 
 The snapshot processor checks parse and WebID before deciding storage eligibility in memory.
-A permitted source with deficient required fields can retain its raw document but does not publish
-a new projection. The report stores safe check IDs, phase, priority, outcome, and reason/action
+A permitted source with deficient required fields or a P1 output defect retains its new raw document but does not publish a defective projection. If the matching previous approved output is still permitted, it remains served as stale with its original validation time; otherwise nothing is served. The report stores safe check IDs, phase, priority, outcome, and reason/action
 codes, plus separate current/stale/unavailable served status and retrieval/transform times.
 A denied source stores only its minimal safe permission failure; dependent checks are derived as
 skipped. A transient explicit-fetch failure can retain a previous permitted projection while
 its matching snapshot remains eligible and unexpired. Replay never falls back to another copy.
-M5 will wire the real eligibility policy and broader check model into the daily pipeline. The
+The same profile processor serves daily crawl and offline replay; production raw retention remains disabled (storage check skipped) until #35 wires the real policy. Explicit eligibility configuration is required before any raw store mutation. Subset replay leaves unrelated files intact; explicit withdrawal, full-registry deregistration and expiry remove the targeted bytes. The
 first eligible real snapshot will be seeded by the next regular crawl after the policy is enabled;
 a prior projected RDF document cannot recreate its original omitted triples.
