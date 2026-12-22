@@ -2,11 +2,13 @@
 from dataclasses import dataclass
 from urllib.parse import urldefrag
 
+from pyshacl import validate as validate_shapes
 from rdflib import Graph, RDF, URIRef
 from rdflib.compare import isomorphic
 from rdflib.namespace import PROV
 
 from .. import source_state
+from ..assets import default_assets
 from ..extract.crawler import MAX_BYTES
 from ..extract.rdfio import parse
 from ..extract.registry import canonical, canonical_turtle, web_url
@@ -119,6 +121,15 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
                     URIRef(urldefrag(document)[0]))
         if set(out.triples((None, PROV.wasDerivedFrom, None))) != {expected}:
             raise ValueError("Wrong provenance")
+        checks.append(check(current, "pass"))
+        current = "output.shacl"
+        # The canonical shapes are packaged with the pipeline; their target
+        # classes apply to the projection (source consent has no implicit target).
+        # Never publish validation reports: a defective output could contain
+        # omitted source values, so surface only the safe P1 code.
+        shapes = Graph().parse(default_assets() / "vocabulary/shapes.ttl", format="turtle")
+        if not validate_shapes(out, shacl_graph=shapes, inference="none", do_owl_imports=False)[0]:
+            raise ValueError("Published graph does not conform to canonical SHACL shapes")
         checks.append(check(current, "pass"))
         current = "output.equivalence"
         for fmt in ("nt", "turtle", "json-ld"):

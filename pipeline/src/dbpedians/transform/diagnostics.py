@@ -48,9 +48,11 @@ def dispositions(graph, person, out, identity, warnings):
         accepted = sum((identity, target, obj) in out for obj in valid)
         rejected = len(terms) - len(valid)
         missing = len(valid) - accepted
-        if missing:
-            yield check("output.link-mapping", "fail", predicate=str(predicate), accepted=accepted,
-                        rejected=missing, reason="output.link-mapping.failed", action="maintainer-review")
+        if valid:
+            yield check("output.link-mapping", "fail" if missing else "pass", predicate=str(predicate),
+                        accepted=accepted, rejected=missing,
+                        reason="output.link-mapping.failed" if missing else None,
+                        action="maintainer-review" if missing else None)
         yield check("link.iri", "fail" if rejected else "pass", predicate=str(predicate),
                     accepted=accepted, rejected=rejected,
                     reason="link.invalid" if rejected else "link.unclassified" if predicate in {RDFS.seeAlso, D.candidateLinks} else "link.retained",

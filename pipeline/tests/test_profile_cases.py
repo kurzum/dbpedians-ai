@@ -590,6 +590,9 @@ def test_m5_four_groups_warning_only_refresh_and_safe_mapping(tmp_path):
     before = _consent_report(first)[entry.slug]
     assert warning_count(before["checks"]) == 1
     assert _consent_check(before, "link.iri")["accepted"] == 9
+    assert _consent_check(before, "output.link-mapping")["outcome"] == "pass"
+    assert _consent_check(before, "output.link-mapping")["accepted"] == 9
+    assert _consent_check(before, "output.shacl")["outcome"] == "pass"
     baseline = tmp_path/"bundle"
     make_bundle(first, first/"state.json", baseline, "a"*64, fixtures=True, daily=True)
     revised = payload.replace(b',\n        "PRIVATE-OPTIN-INVALID-LINK"', b"")

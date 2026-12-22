@@ -44,6 +44,10 @@ new projections explicitly assert whether dbo:DBpedian was present
 and verify the projected type before saving. A lost asserted type is a
 P1 pipeline defect. Published shapes target DBpID and DBpedian, and
 the DBpedian shape requires the person and technical projection types.
+New projections must pass the published SHACL shapes in shared processing before
+becoming approved output. A failed check is a P1 pipeline defect; prior eligible
+output remains available. The dashboard renders the stored outcome, without
+rerunning validation or exposing validation-report values.
 Review the role of DBpID before changing public type conventions.
 Missing source DBpedian is visible as a review-pending compatibility
 check; the stricter mandatory source rule awaits approval.
