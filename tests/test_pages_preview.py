@@ -41,6 +41,8 @@ class TestPagesPreview(unittest.TestCase):
                        "Stale (last-good data): 1", "Valid: 1", "Missing: 1", "3 registry entries",
                        f"/blob/{self.revision}/profiles.tsv", "/releases/latest", "/actions/runs/123"):
             self.assertIn(marker, doc)
+        self.assertIn(f'href="https://github.com/kurzum/dbpedians-ai/blob/{self.state}/crawl-report.json"', doc)
+        self.assertIn("an earlier registry or code revision", doc)
         for marker in ("PRIVATE", "example.test", "data/profiles.ttl", "profiles.nt.gz"):
             self.assertNotIn(marker, doc)
 
