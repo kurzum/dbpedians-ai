@@ -49,7 +49,7 @@ There are two distinct kinds of state:
   defines and tests the actual opt-in policy and its withdrawal behavior.
 
 The [fixture replay workflow](../.github/workflows/source-replay.yml) fetches only manifest-listed
-fictional documents. It uploads separate seven-day artifacts for two allowed sources; a third
+fictional documents. It uploads separate 30-day artifacts for two allowed sources; a third
 source is denied and has no raw artifact. A different runner downloads the two current-run
 artifacts and exercises the normal parser and projection with network access disabled.
 The test-only nickname rule proves a previously omitted triple can be recovered; it does not
@@ -65,10 +65,10 @@ without activation is never current. The final job verifies the record and delet
 raw artifacts by exact ID. A failed/interrupted upload or verification leaves the previous
 selection and sibling untouched. If cleanup is interrupted, the activation record still
 selects only the new verified artifact. The first legacy current artifact can be selected
-until the first activation. Activation records contain no raw data and expire in seven days,
+until the first activation. Activation records contain no raw data and expire in 30 days,
 after their corresponding original. Do not manually delete activation records; use the
 workflow's withdrawal operation, which writes a tombstone before removing the source's raw artifacts.
-PR artifacts are run-scoped, expire after seven days and cannot activate or delete trusted artifacts.
+PR artifacts are run-scoped, expire after 30 days and cannot activate or delete trusted artifacts.
 Run the workflow manually on main with `replay-current` to select the previous unexpired
 verified artifacts without fetching their source again, or `delete-test-minimal` /
 `delete-test-unicode` to write the targeted withdrawal marker, remove only that source and
@@ -76,7 +76,7 @@ verify the other remains. Routine pushes and `replace-both` replace only existin
 sources. A withdrawal or expiry therefore prevents new raw storage even after its marker expires.
 The separate explicit `reauthorize-both` operation reauthorizes the two fictional sources only. Ambiguous or corrupt activation records block selection; missing, expired
 or withdrawn documents never trigger a source fetch or older-copy fallback.
-Artifact expiry is checked both through GitHub and from the stored original retrieval time.
+Artifact expiry is checked both through GitHub and 30 days from the stored original successful retrieval time. Replay does not renew retention. Existing artifacts retain their original expiry until replaced. The separate consent proof artifact expires in one day and is deleted after verification.
 See [GitHub artifact access](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts):
 signed-in repository readers may download these artifacts. Only fictional source files are
 eligible today. Do not copy real source payloads into Git, Pages, release assets or logs.

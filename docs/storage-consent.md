@@ -12,12 +12,12 @@ change their profiles. The fictional tests exercise the proposed policy.
   alongside its retrieval time, source and final URL, media type and SHA-256
   checksum. The purpose is to allow validation, refinement and regeneration
   without repeatedly fetching your source.
-- One current eligible raw copy would be retained for up to seven days in a
+- One current eligible raw copy would be retained for up to 30 days after the last successful retrieval in a
   removable GitHub Actions artifact. Replacing a copy verifies the new one
   before retiring the previous copy. **Signed-in readers of this public GitHub
   repository can download its artifacts.** These are not private storage.
   See [GitHub's artifact access documentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
-  A withdrawal or expiry would block reuse and cause targeted removal.
+  Reprocessing does not reset the retention period. A withdrawal or expiry would block reuse and cause targeted removal.
 - Your profile must be under your control; do not include other people's
   private data or material that you do not have the right to make available
   for processing and redistribution. Do not include secrets, credentials or

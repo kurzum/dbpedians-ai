@@ -98,14 +98,14 @@ jobs:
         with:
           name: ${{ steps.prefix.outputs.value }}test-minimal
           path: ${{ runner.temp }}/raw/test-minimal/
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: contains(steps.eligibility.outputs.allowed, 'test-unicode')
         with:
           name: ${{ steps.prefix.outputs.value }}test-unicode
           path: ${{ runner.temp }}/raw/test-unicode/
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
       - name: Gate raw consent fixture bytes before any artifact upload
         run: |
@@ -208,14 +208,14 @@ jobs:
         with:
           name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-test-minimal
           path: ${{ runner.temp }}/activation/test-minimal/activation.json
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.repository == 'kurzum/dbpedians-ai' && github.ref == 'refs/heads/main' && contains(needs.seed.outputs.allowed, 'test-unicode')
         with:
           name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-test-unicode
           path: ${{ runner.temp }}/activation/test-unicode/activation.json
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
   retire:
     needs: [seed, replay]
@@ -310,7 +310,7 @@ jobs:
         with:
           name: dbpedians-fixture-replay-activation-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.target.outputs.slug }}
           path: ${{ runner.temp }}/activation/${{ steps.target.outputs.slug }}/activation.json
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
       - name: Remove targeted source after durable withdrawal tombstone
         env:
