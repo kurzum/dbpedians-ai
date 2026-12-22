@@ -1,0 +1,15 @@
+<article><p class="eyebrow">GET INVOLVED</p><h1>Bring your own profile.</h1>
+<p class="lede">You host your FOAF profile. The directory links back to it.</p><ol>
+<li>Start from the <a href="examples/ada.jsonld">JSON-LD</a> or <a href="examples/lin.ttl">Turtle</a> example. Replace the name, WebID and DBpID with your own.</li>
+<li>Use your DBpedia Keycloak username in <code>https://dbpedians.dbpedia.org/id/{username}#me</code>. Link to it once with <code>owl:sameAs</code>.</li>
+<li>Publish your profile at a public URL and open a pull request adding it to <code>profiles.tsv</code> in
+<a href="https://github.com/kurzum/dbpedians-ai">the experimental repository</a>. Only add profiles you control or have permission to submit.</li>
+</ol><p>Your approved public profile fields and original link appear in the directory. Email addresses are not exported.</p>
+<h2>Generate a JSON-LD template</h2><p>The form runs in your browser and does not submit your information.</p>
+<form id="profile-template" class="controls">
+<label>Name <input required name="name" maxlength="160" autocomplete="name"></label>
+<label>Keycloak username <input required name="slug" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]{0,127}"></label>
+<label>Profile URL <input required name="url" type="url" placeholder="https://example.org/profile.jsonld"></label>
+<button type="submit">Download JSON-LD</button></form>
+<label class="template-output">Generated profile<textarea id="profile-json" rows="9" readonly></textarea></label>
+<script defer src="template.js"></script></article>

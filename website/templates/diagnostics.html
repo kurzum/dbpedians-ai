@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBpedians KG · Preview</title>
+<style>
+body { max-width: 46rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
+dt { margin-top: .6rem; font-weight: 600; }
+dd { margin-inline-start: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+<h1>DBpedians KG</h1>
+<p>Development preview for a reference project in knowledge graph maintenance.</p>
+<h2>Build and data</h2>
+<dl>
+<dt>Website built (UTC)</dt><dd>${build_time}</dd>
+<dt>Source revision</dt><dd><a href="${repo}/commit/${revision}"><code>${revision}</code></a></dd>
+<dt>Crawl state revision</dt><dd><a href="${repo}/tree/${state_revision}"><code>${state_revision}</code></a></dd>
+<dt>Latest source check in this snapshot (UTC)</dt><dd>${last_check}</dd>
+<dt>Latest successful source retrieval in this snapshot (UTC)</dt><dd>${last_data}</dd>
+</dl>
+<h2>Profile processing</h2>
+<p>${row_count} registry entries in the crawl snapshot. This snapshot was built separately from
+the website, so its counts and timestamps may reflect an earlier registry or code revision.</p>
+<p><a href="${repo}/blob/${state_revision}/crawl-report.json">Public crawl report for this snapshot</a></p>
+<ul>${status}</ul>
+<h2>Resources</h2>
+<ul>
+<li><a href="${repo}">Repository and contributor guide</a></li>
+<li><a href="${repo}/blob/${revision}/profiles.tsv">Source registry at this revision</a></li>
+<li><a href="${repo}/releases/latest">Latest dataset release</a> (full downloads)</li>
+<li><a href="${repo}/issues/1">Maintenance roadmap</a></li>
+<li><a href="${run_url}">Pages build and deployment</a></li>
+<li><a href="${repo}/actions/workflows/dataset-daily.yml">Daily dataset workflow</a></li>
+</ul>
+</main>
+</body>
+</html>
