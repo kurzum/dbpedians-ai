@@ -4,26 +4,17 @@
       "slug": "kurzum",
       "source": "https://kurzum.github.io/profile.jsonld",
       "status": "valid",
-      "checked_at": "2026-12-21T16:54:40.723445+00:00",
-      "retrieved_at": "2026-12-21T16:54:40.723445+00:00",
-      "last_validated_at": "2026-12-21T16:54:40.723445+00:00",
-      "rdf_sha256": "ba3b368cbc692652d30ebb182b6e68a811b02b628973d891a0f1f04ac7e8f551"
-    },
-    {
-      "slug": "tester",
-      "source": "https://kurzum.github.io/testprofile.ttl",
-      "status": "valid",
-      "checked_at": "2026-12-21T16:54:40.894882+00:00",
-      "retrieved_at": "2026-12-21T16:54:40.894882+00:00",
-      "last_validated_at": "2026-12-21T16:54:40.894882+00:00",
-      "rdf_sha256": "88ba86afe7e7ed02d2a9ce89df06c8cd5f6d348d6d801a86af91a762b3a169db"
+      "checked_at": "2026-12-22T15:02:14.202157+00:00",
+      "retrieved_at": "2026-12-22T15:02:14.202157+00:00",
+      "last_validated_at": "2026-12-22T15:02:14.202157+00:00",
+      "rdf_sha256": "43068bdcf1af32301f8a82bfc14eb041c2eadf9ceac9871c5ce24fdbfd6e70ea"
     }
   ],
-  "accepted": 2,
+  "accepted": 1,
   "invalid": 0,
   "stateful": true,
   "counts": {
-    "valid": 2,
+    "valid": 1,
     "stale": 0,
     "missing": 0
   }

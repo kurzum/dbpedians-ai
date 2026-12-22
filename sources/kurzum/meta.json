@@ -1,8 +1,8 @@
 {
   "slug": "kurzum",
   "registry_source": "https://kurzum.github.io/profile.jsonld",
-  "last_validated_at": "2026-12-21T16:54:40.723445+00:00",
-  "rdf_sha256": "ba3b368cbc692652d30ebb182b6e68a811b02b628973d891a0f1f04ac7e8f551",
+  "last_validated_at": "2026-12-22T15:02:14.202157+00:00",
+  "rdf_sha256": "43068bdcf1af32301f8a82bfc14eb041c2eadf9ceac9871c5ce24fdbfd6e70ea",
   "record": {
     "slug": "kurzum",
     "id": "https://dbpedians.dbpedia.org/id/kurzum#me",
@@ -14,13 +14,13 @@
       {
         "url": "http://aksw.org/SebastianHellmann",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       },
       {
         "url": "http://www.wikidata.org/entity/Q39429171",
         "labels": [
-          "Identifier reference"
+          "Related"
         ]
       },
       {
@@ -32,49 +32,49 @@
       {
         "url": "https://dblp.org/pid/47/2811",
         "labels": [
-          "Identifier reference"
+          "Related"
         ]
       },
       {
         "url": "https://de.linkedin.com/in/kurzum",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       },
       {
         "url": "https://github.com/kurzum",
         "labels": [
-          "Account"
+          "Related"
         ]
       },
       {
         "url": "https://global.dbpedia.org/id/3eGWH",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       },
       {
         "url": "https://orcid.org/0000-0001-6006-5103",
         "labels": [
-          "Identifier reference"
+          "Related"
         ]
       },
       {
         "url": "https://scholar.google.com/citations?user=caLrIhoAAAAJ",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       },
       {
         "url": "https://www.researchgate.net/profile/Sebastian-Hellmann",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       },
       {
         "url": "https://www.semanticscholar.org/author/Sebastian-Hellmann/2024066",
         "labels": [
-          "Candidate"
+          "Related"
         ]
       }
     ],
