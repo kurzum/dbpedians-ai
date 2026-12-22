@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name} · DBpedians KG</title>
+<link rel="canonical" href="${document}">
+<link rel="alternate" href="${slug}.ttl" type="text/turtle" title="Turtle">
+<link rel="alternate" href="${slug}.jsonld" type="application/ld+json" title="JSON-LD">
+<style>
+body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
+code, li { overflow-wrap: anywhere; }
+</style>
+<script type="application/ld+json">${jsonld}</script>
+</head>
+<body>
+<main>
+<nav><a href="../">DBpedians dashboard</a> · <a href="../v/">Vocabulary</a></nav>
+<article id="me">
+<h1>${name}</h1>
+${stale}
+<p>${summary}</p>
+<p><strong>DBpID:</strong> <code>${identifier}</code></p>
+<p><strong>Source:</strong> ${source}</p>
+<p><strong>Last validated (UTC):</strong> <time datetime="${last_validated}">${last_validated}</time></p>
+${images}
+<p><a href="${slug}.ttl">Turtle</a> · <a href="${slug}.jsonld">JSON-LD</a></p>
+${fields}
+${links}
+</article>
+</main>
+</body>
+</html>

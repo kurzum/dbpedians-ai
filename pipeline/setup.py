@@ -16,7 +16,8 @@ class BuildWithResources(build_py):
             "vocabulary/*.ttl", "vocabulary/context.json", "website/css/*.css", "website/js/*.js",
             "website/templates/*.html", "website/templates/vocabulary/*.html", "linked-data/templates/*.html", "refinement/rules/*.json",
             "examples/profiles/*.jsonld", "examples/profiles/*.ttl", "examples/profiles/profiles.tsv",
-            "examples/sparql/*.rq",
+            "examples/sparql/*.rq", "test-profiles/manifest.tsv",
+            "test-profiles/*/*.ttl", "test-profiles/*/*.jsonld",
         ):
             matches = sorted(checkout.glob(pattern))
             if not matches:

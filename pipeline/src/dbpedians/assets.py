@@ -36,7 +36,7 @@ def input_roots(assets: Path) -> tuple[Path, ...]:
     if not modern_assets(assets):
         return (assets,)
     areas = ("vocabulary", "website", "linked-data", "refinement", "examples",
-             "docs", "pipeline", "scripts", "input", ".github")
+             "docs", "pipeline", "scripts", "input", ".github", "test-profiles")
     return tuple(assets / area for area in areas)
 
 

@@ -19,3 +19,18 @@ release checks and Pages preview continue to work. Python implementation imports
 
 The preview workflow is independent of the dataset workflow. It reads the published public crawl status and writes its own Pages
 artifact without doing a live crawl. The crawler’s complete local site contains more files and is not the Pages deployment allowlist.
+
+
+On Pages, the registered profile `/id/<slug>` resolves to the corresponding flat `/id/<slug>.html` with
+Turtle and JSON-LD siblings. The Pages builder renders only enabled registrations whose slug and source
+match the verified public checkpoint and current crawl report. The HTML, Turtle and JSON-LD describe the
+same canonical `#me` identity; the website representation's provenance subject is the actual flat Turtle URL.
+Checkpoint files, historical releases and the standalone crawler's legacy output paths are unchanged.
+Old nested profile file URLs are not Pages aliases: a same-slug directory can make the extensionless HTML
+route redirect to a trailing slash. Source validation and public profile publication remain separate.
+
+The website displays the checkpoint selected at deployment, not a live fetch. Relevant pushes to main,
+a successful scheduled or manually dispatched crawl on the trusted main branch, or a manual Pages
+deployment pick up the current checkpoint. This does not start another crawl or publish a release.
+The eight fictional inputs run through the normal source validation offline, then the manifest-listed
+inputs and safe test outcomes are published under `/tests/` independently of community state.

@@ -19,11 +19,12 @@ dd { margin-inline-start: 0; overflow-wrap: anywhere; }
 <p>Temporary development dashboard</p>
 <h2>Profile processing</h2>
 <p>${row_count} registered profiles. The website and crawl snapshot are built separately.
-Pending means no matching result is available for this registration in the pinned snapshot.</p>
+Pending means no matching result is available for this registration in the pinned snapshot.
+The representations below use the pinned snapshot, not a fresh crawl.</p>
 <p>${status_summary}</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th scope="col">Profile</th><th scope="col">Status</th><th scope="col">Source</th>
+<thead><tr><th scope="col">Profile</th><th scope="col">Status</th><th scope="col">Source</th><th scope="col">Representations</th>
 <th scope="col">Last checked (UTC)</th><th scope="col">Last validated (UTC)</th></tr></thead>
 <tbody>${profile_table}</tbody>
 </table>
@@ -36,6 +37,9 @@ Pending means no matching result is available for this registration in the pinne
 <li><a href="v/context.json" type="application/json">JSON-LD context</a></li>
 <li>Published graph shapes: <a href="v/shapes.html">documentation</a> · <a href="v/shapes.ttl" type="text/turtle">Turtle</a></li>
 </ul>
+<h2>Fictional profile tests</h2>
+<p><a href="tests/">Expected and observed status for ${test_count} fictional sources</a>.
+These are test cases, not registered community members.</p>
 <h2>Resources</h2>
 <ul>
 <li><a href="${repo}">Repository and contributor guide</a></li>
