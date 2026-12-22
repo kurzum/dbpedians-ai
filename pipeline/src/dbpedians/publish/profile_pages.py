@@ -7,12 +7,12 @@ from html import escape
 from urllib.parse import urlsplit
 
 from rdflib import RDF, URIRef
-from rdflib.namespace import DCTERMS, FOAF, OWL, PROV
+from rdflib.namespace import DCTERMS, FOAF, OWL
 
 from .. import checkpoint_folder, source_state
 from ..assets import template
 from ..extract.registry import canonical, web_url
-from ..transform.export import D, LINKS, OUTPUT, account_label
+from ..transform.export import D, LINKS, OUTPUT, account_label, normalize_projection
 from .site import PLURALS
 
 SUFFIXES = ("html", "ttl", "jsonld")
@@ -83,13 +83,8 @@ def selected_profiles(entries, report, snapshots):
                 or any(graph.triples((None, FOAF.mbox, None)))
                 or any(graph.triples((None, D.dbpediaCanUseMyEmailToContactMe, None)))):
             raise ValueError("Checkpoint does not contain a safe public profile projection")
-        # Only the representation document moves. The person IRI, graph facts and
-        # checkpoint/release bytes are unchanged.
-        base = str(identity).removesuffix("#me")
-        old, deployed = URIRef(base + "/profile.ttl"), URIRef(base + ".ttl")
-        for document in list(graph.objects(old, PROV.wasDerivedFrom)):
-            graph.remove((old, PROV.wasDerivedFrom, document))
-            graph.add((deployed, PROV.wasDerivedFrom, document))
+        # Verify the original checkpoint bytes first; migrate only the copy.
+        normalize_projection(graph, identity, URIRef(record["webid"]), entry.url)
         yield entry, graph, row["status"], item["last_validated_at"]
 
 

@@ -8,6 +8,7 @@ from rdflib import Graph, Literal, RDF, URIRef
 from rdflib.namespace import DCTERMS, PROV
 
 from ..assets import modern_assets
+from ..extract.registry import canonical_turtle
 from .report import write_json
 from .site import path_slug, write_site
 
@@ -37,12 +38,14 @@ def build_site(staging, assets, accepted, result, all_rdf, nt_payload, demo):
     people = [record for _, _, record in accepted]
     provenance = Graph()
     successful = {r["slug"]: r for r in result if r["status"] in {"valid", "stale"}}
+    by_slug = {slug: graph for slug, graph, _ in accepted}
     for record in people:
         row = successful[record["slug"]]
-        subject = URIRef(record["id"].partition("#")[0] + "/profile.ttl")
+        subject = URIRef(canonical_turtle(record["slug"]))
         provenance.add((subject, RDF.type, PROV.Entity))
         provenance.add((subject, DCTERMS.subject, URIRef(record["id"])))
-        provenance.add((subject, PROV.wasDerivedFrom, URIRef(row["resolved_source"])))
+        for source in by_slug[record["slug"]].objects(subject, PROV.wasDerivedFrom):
+            provenance.add((subject, PROV.wasDerivedFrom, source))
         provenance.add((subject, PROV.generatedAtTime, Literal(datetime.fromisoformat(row.get("last_validated_at") or row["retrieved_at"]))))
     provenance.serialize(destination=staging / "data" / "provenance.ttl", format="turtle")
     write_site(staging, people, demo, assets)

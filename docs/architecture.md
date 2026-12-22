@@ -25,7 +25,7 @@ On Pages, the registered profile `/id/<slug>` resolves to the corresponding flat
 Turtle and JSON-LD siblings. The Pages builder renders only enabled registrations whose slug and source
 match the verified public checkpoint and current crawl report. The HTML, Turtle and JSON-LD describe the
 same canonical `#me` identity; the website representation's provenance subject is the actual flat Turtle URL.
-Checkpoint files, historical releases and the standalone crawler's legacy output paths are unchanged.
+Historical releases and the standalone crawler's legacy output paths are unchanged. Fresh projections use the same flat canonical Turtle document IRI for provenance; restored checkpoints are checksum-verified before migrating the projection and retain their successful retrieval timestamp.
 Old nested profile file URLs are not Pages aliases: a same-slug directory can make the extensionless HTML
 route redirect to a trailing slash. Source validation and public profile publication remain separate.
 
@@ -34,3 +34,57 @@ a successful scheduled or manually dispatched crawl on the trusted main branch, 
 deployment pick up the current checkpoint. This does not start another crawl or publish a release.
 The eight fictional inputs run through the normal source validation offline, then the manifest-listed
 inputs and safe test outcomes are published under `/tests/` independently of community state.
+
+
+## Saved inputs and offline replay (M4.5)
+
+There are two distinct kinds of state:
+
+- The existing public Git checkpoint holds approved projected RDF and a safe report.
+  Pages can always rebuild from this state without extracting a source again.
+- The fictional raw-snapshot experiment holds original bytes plus registered and final URL,
+  retrieval time, media type and SHA-256, one directory per eligible source. It is **not**
+  the public Git checkpoint. Eligibility defaults to deny. The live daily crawler continues
+  to publish approved projections as before; real raw retention is not enabled until #35
+  defines and tests the actual opt-in policy and its withdrawal behavior.
+
+The [fixture replay workflow](../.github/workflows/source-replay.yml) fetches only manifest-listed
+fictional documents. It uploads separate seven-day artifacts for two allowed sources; a third
+source is denied and has no raw artifact. A different runner downloads the two current-run
+artifacts and exercises the normal parser and projection with network access disabled.
+The test-only nickname rule proves a previously omitted triple can be recovered; it does not
+change production nickname publication. The release bundle is built locally for verification,
+not published as a release. The graph digest decides changed versus unchanged.
+
+On trusted main only, replacing fixture artifacts deletes older exact-name artifacts by ID,
+after verifying the owning run and workflow, and checks the result before uploading new data.
+PR artifacts are run-scoped, expire after seven days and cannot delete trusted artifacts.
+Run the workflow manually on main with `replay-current` to select the previous unexpired
+artifacts without fetching their source again, or `delete-test-minimal` / `delete-test-unicode`
+to remove only one current fictional source and verify the other remains. `replace-both`
+explicitly seeds the two fictional sources again. Duplicate current artifacts block selection;
+missing or expired documents never trigger a source fetch or older-copy fallback.
+Artifact expiry is checked both through GitHub and from the stored original retrieval time.
+See [GitHub artifact access](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts):
+signed-in repository readers may download these artifacts. Only fictional source files are
+eligible today. Do not copy real source payloads into Git, Pages, release assets or logs.
+
+Explicit local fixture fetch / offline replay (use a fresh output directory for each run):
+
+```sh
+python -m dbpedians.replay seed --store build/raw-fixtures --out build/seed --allow test-minimal test-unicode
+python -m dbpedians.replay replay --store build/raw-fixtures --out build/replayed --allow test-minimal test-unicode
+python -m dbpedians.replay delete --store build/raw-fixtures --allow test-minimal
+python -m pytest -q -s pipeline/tests/test_snapshot_replay.py
+```
+
+The snapshot processor checks parse and WebID before deciding storage eligibility in memory.
+A permitted source with deficient required fields can retain its raw document but does not publish
+a new projection. The report stores safe check IDs, phase, priority, outcome, and reason/action
+codes, plus separate current/stale/unavailable served status and retrieval/transform times.
+A denied source stores only its minimal safe permission failure; dependent checks are derived as
+skipped. A transient explicit-fetch failure can retain a previous permitted projection while
+its matching snapshot remains eligible and unexpired. Replay never falls back to another copy.
+M5 will wire the real eligibility policy and broader check model into the daily pipeline. The
+first eligible real snapshot will be seeded by the next regular crawl after the policy is enabled;
+a prior projected RDF document cannot recreate its original omitted triples.

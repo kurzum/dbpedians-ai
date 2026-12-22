@@ -64,7 +64,7 @@ def test_projection_has_no_email_no_inferred_identity():
     assert not list(out.triples((None, FOAF.mbox, None)))
     assert not list(out.triples((None, D.dbpediaCanUseMyEmailToContactMe, None)))
     assert list(out.subject_objects(OWL.sameAs)) == [(URIRef(canonical("ada-demo")), person)]
-    projection = URIRef(canonical("ada-demo").partition("#")[0] + "/profile.ttl")
+    projection = URIRef(canonical("ada-demo").partition("#")[0] + ".ttl")
     assert list(out.subject_objects(PROV.wasDerivedFrom)) == [
         (projection, URIRef("https://example.test/registered.jsonld"))
     ]
