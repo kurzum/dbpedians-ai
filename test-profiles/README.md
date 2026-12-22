@@ -36,10 +36,11 @@ Private diagnostics and preflight identify rejected optional values by field, re
 ## Live checks
 
 All JSON-LD fixtures reference [the canonical context](https://dbpedians.dbpedia.org/v/context.json).
-Check the deployed context independently of the bundled copy now:
+Check the deployed context and compare standard RDFLib expansion over HTTPS with the crawler’s offline expansion:
 
 ```sh
-DBPEDIANS_LIVE_TESTS=1 python -m pytest -q pipeline/tests/test_profile_cases.py::test_published_context
+DBPEDIANS_LIVE_TESTS=1 python -m pytest -q pipeline/tests/test_profile_cases.py \
+  -k 'test_published_context or test_standard_jsonld_context_matches_crawler'
 ```
 
 The [fictional test page](https://dbpedians.dbpedia.org/tests/) links the manifest-listed inputs and shows expected versus observed outcomes. To verify the deployed files, run:

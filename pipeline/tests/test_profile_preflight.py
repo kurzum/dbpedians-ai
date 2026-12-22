@@ -3,14 +3,15 @@ import json
 import pytest
 
 from dbpedians import cli
+from dbpedians.extract.rdfio import CANONICAL_CONTEXT
 
 SOURCE = "https://example.org/profile.jsonld"
 DBPID = "https://dbpedians.dbpedia.org/id/example-user#me"
 
 
-def profile(dbpid=DBPID, webid=SOURCE + "#me"):
+def profile(dbpid=DBPID, webid=SOURCE + "#me", context=CANONICAL_CONTEXT):
     return json.dumps({
-        "@context": "https://kurzum.github.io/dbpedians/context.json",
+        "@context": context,
         "@graph": [
             {"@id": SOURCE, "@type": "PersonalProfileDocument", "primaryTopic": webid},
             {"@id": webid, "@type": "Person", "name": "Example", "owl:sameAs": dbpid},
@@ -21,6 +22,8 @@ def profile(dbpid=DBPID, webid=SOURCE + "#me"):
 @pytest.mark.parametrize(("payload", "outcome", "detail"), [
     (profile(), 0, "Keycloak account control still needs private review"),
     (b"{broken", 1, "RDF could not be parsed"),
+    (profile(context="https://example.org/unsupported.json"), 1,
+     f"Unsupported remote JSON-LD context; use {CANONICAL_CONTEXT} or embed a self-contained inline context"),
     (profile(DBPID.replace("example-user", "another-user")), 1, "Expected one owl:sameAs"),
     (profile(webid="https://elsewhere.example/#me"), 1, "must be anchored"),
     (None, 1, "Fetch failed: Profile download timed out"),

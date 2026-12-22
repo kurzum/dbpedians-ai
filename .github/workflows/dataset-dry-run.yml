@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, dot/dbpedians-implementation, dot/dataset-release-dry-run]
     paths-ignore:
-      # Preview-only changes have their own no-crawl build and tests.
+      # Pages-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
       - pipeline/src/dbpedians/publish/profile_pages.py
@@ -19,7 +19,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      # Preview-only changes have their own no-crawl build and tests.
+      # Pages-only changes have their own no-crawl build and tests.
       - .github/workflows/pages.yml
       - pipeline/src/dbpedians/publish/pages_preview.py
       - pipeline/src/dbpedians/publish/profile_pages.py
