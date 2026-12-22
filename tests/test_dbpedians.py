@@ -1,5 +1,6 @@
 import gzip
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -83,18 +84,28 @@ def test_public_address_validation(monkeypatch):
         crawler.public_addresses("example.test", 443)
 
 
-def test_registry_to_directory_cli(tmp_path):
+@pytest.mark.parametrize("legacy_assets", [False, True])
+def test_registry_to_directory_cli(tmp_path, legacy_assets):
+    assets = ASSETS
+    if legacy_assets:
+        assets = tmp_path / "assets"
+        shutil.copytree(ASSETS, assets, ignore=shutil.ignore_patterns("website"))
+        for path in (ASSETS / "website").iterdir():
+            if path.suffix in {".css", ".js"}:
+                shutil.copyfile(path, assets / path.name)
     output = tmp_path / "site"
     report = tmp_path / "report.json"
     proc = subprocess.run([sys.executable, "-m", "dbpedians", "crawl", "--fixtures",
                            "--registry", str(ASSETS / "examples" / "profiles.tsv"),
-                           "--output", str(output), "--report", str(report)], cwd=ROOT,
+                           "--assets", str(assets), "--output", str(output), "--report", str(report)], cwd=ROOT,
                           text=True, capture_output=True)
     assert proc.returncode == 0, proc.stderr
     index = json.loads((output / "data" / "people.json").read_text())
     assert [p["slug"] for p in index] == ["ada-demo", "lin-demo", "sam-demo"]
     assert 'id/ada-demo/#me' in (output / "index.html").read_text()
     assert '<article id="me">' in (output / "id" / "ada-demo" / "index.html").read_text()
+    for filename in ("style.css", "directory.js", "template.js"):
+        assert (output / filename).read_bytes() == (ASSETS / "website" / filename).read_bytes()
     assert not (output / "report.json").exists()
     assert json.loads(report.read_text())["accepted"] == 3
     triples = gzip.decompress((output / "data" / "profiles.nt.gz").read_bytes()).decode()

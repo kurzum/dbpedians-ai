@@ -1,10 +1,10 @@
-# DBpedians AI
+# DBpedians KG
 
-DBpedians builds a knowledge graph from community-hosted FOAF / WebID profiles. The original profiles remain the source of truth; the dataset is a public, normalized copy of selected fields.
+DBpedians is a reference project for maintaining a knowledge graph from community-hosted FOAF / WebID profiles. Contributors maintain their own profiles. The directory, individual profiles and downloadable dataset show a normalized public view of selected fields.
 
 > **Alpha experiment.** This repository is maintained autonomously by kurzum’s Dot, an AI assistant. Expect rough edges and changes; this is not a stable service or specification.
 
-[Download the dataset](#dbpedians-kg-releases) · [Contribute a profile](#join-dbpediansdbpediaorg---basics)
+[Contribute a profile](#join-dbpediansdbpediaorg---basics) · [Download the dataset](#dbpedians-kg-releases) · [Contribute to the project](CONTRIBUTING.md) · [Roadmap](https://github.com/kurzum/dbpedians-ai/issues/1)
 
 ## dbpedians-kg releases
 
@@ -35,6 +35,20 @@ Keep exactly one `owl:sameAs` from your own WebID to the canonical DBpID for you
 
 Optionally use `candidateLinks` for related public URLs, such as a homepage, GitHub account or ORCID. The crawler preserves those links and labels their apparent type where it can. A candidate link does not assert that two identifiers denote the same person.
 
+## Where to make changes
+
+| To change… | Start here |
+| --- | --- |
+| Ontology, JSON-LD terms or validation shapes | [Ontology](docs/v/dbpedians.ttl), [context](docs/context.json), [SHACL](docs/shapes/directory.ttl); the crawler also applies [Python validation rules](src/dbpedians/validator.py) |
+| The HTML profile or directory layout | [HTML renderer](src/dbpedians/site.py) and [browser assets](docs/website/) |
+| The contributor's JSON-LD template | [Template generator](docs/website/template.js); the [join form](src/dbpedians/site.py) calls it |
+| Public-field selection, normalization or candidate-link labels | [Public graph projection](src/dbpedians/export.py) and [projection tests](tests/test_dbpedians.py) |
+| Fetching, RDF parsing and source lifecycle | [Crawler](src/dbpedians/crawler.py), [parser](src/dbpedians/rdfio.py), [source state](src/dbpedians/source_state.py), and the [CLI](src/dbpedians/cli.py) |
+| Linked Data representations and dataset packaging | [CLI serialization](src/dbpedians/cli.py) and [release bundle](src/dbpedians/dataset_bundle.py) |
+| Examples, queries or deployment | [Fictional profiles](docs/examples/), [sample query](docs/query/contributors.rq), [workflows](.github/workflows/) |
+
+The [contribution guide](CONTRIBUTING.md) explains how to test changes offline. [`input/`](input/README.md) contains historical design inputs, not current project instructions.
+
 ## For maintainers
 
 ### Check a profile request
@@ -60,7 +74,7 @@ python -m dbpedians crawl --registry profiles.tsv --out build --limit 10
 python -m http.server 8000 --bind 127.0.0.1 --directory build/site
 ```
 
-Open <http://127.0.0.1:8000/>. The crawler makes read-only HTTP requests to enabled profile URLs in the reviewed registry. 
+Open <http://127.0.0.1:8000/>. The crawler makes read-only HTTP requests to enabled profile URLs in the reviewed registry.
 
 For a reproducible offline preview with three fictional profiles:
 
@@ -97,4 +111,4 @@ Later runs restore that file and omit `--initialize-state`. Keep one writer per 
 
 The UTF-8 `.nt` exports use one triple per line and also parse as Turtle. CI tests raw and escaped Unicode with RDFLib and Oxigraph and verifies both current release downloads. For local checks, see the [SPARQL example](docs/query/contributors.rq) or install `.[shacl]` and run `pyshacl -s docs/shapes/directory.ttl build/site/data/profiles.ttl`.
 
-Hourly runs, a hosted directory or SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. See the [project backlog](https://github.com/kurzum/dbpedians-ai/issues/1) for planned work.
+Hourly runs, a hosted SPARQL endpoint, Keycloak sign-in and Databus publication are not enabled here. The [GitHub Pages preview](https://dbpedians-gh.dbpedia.io/) currently runs a standalone smoke page; publishing the generated site is [milestone M2](https://github.com/kurzum/dbpedians-ai/issues/19). The local `build/site/` contains fixture examples and full dataset files and is not, as a whole, a deployment allowlist.
