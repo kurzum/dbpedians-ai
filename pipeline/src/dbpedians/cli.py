@@ -163,7 +163,7 @@ def crawl(args, *, retrieve=None, policy=None, raw_store=None, approved_slugs=No
     # every source now lacks a valid projection. Ordinary production retains
     # its existing all-source-failure safety gate; real raw retention is OFF.
     withdrew = policy is not None and (any(
-        any(check["id"] == "storage.opt_in" and check["outcome"] == "fail"
+        any(check["id"] == "storage.opt_in" and check["outcome"] == "fail" and check.get("reason") == "storage.denied"
             for check in row.get("checks", [])) for row in result
     ) or bool(set(previous) - {entry.slug for entry in entries if entry.enabled}))
     if state_path and not withdrew and any(row["status"] in {"stale", "missing"} for row in result) and not any(
@@ -195,27 +195,26 @@ def preflight(args):
     canonical(args.slug)
     if not web_url(args.url) or urlsplit(args.url).scheme != "https" or "#" in args.url:
         raise ValueError("Use a public HTTPS profile file URL without a fragment")
-    context = context_from(args.assets)
-    warnings = []
-    try:
-        payload, resolved, media = fetch(args.url)
-    except Exception as exc:
-        print(f"Fetch failed: {readable_error(exc)}", file=sys.stderr)
+    from .extract.registry import Entry
+    from .transform.checks import public_checks
+    now = datetime.now(timezone.utc)
+    def read(entry):
+        payload, resolved, media = fetch(entry.url)
+        return Snapshot(bounded(payload), entry.url, resolved, now, media)
+    outcome = process_entry(Entry(args.slug, args.url, True), read, context_from(args.assets), now=now)
+    if outcome.error is not None:
+        failed = next((c["id"] for c in outcome.row["checks"]
+                       if c["outcome"] == "fail" and c["priority"] != "P2"), "")
+        prefix = ("Fetch failed" if failed == "source.fetch" else "RDF could not be parsed"
+                  if failed == "rdf.parse" else "Profile validation failed")
+        print(prefix + ": " + readable_error(outcome.error), file=sys.stderr)
         return 1
-    try:
-        graph = parse(bounded(payload), resolved, media, context, warnings=warnings)
-    except Exception as exc:
-        print(f"RDF could not be parsed: {readable_error(exc)}", file=sys.stderr)
-        return 1
-    try:
-        person = validate_source(graph, args.slug, args.url, resolved)
-    except ValueError as exc:
-        print(f"Profile validation failed: {exc}", file=sys.stderr)
-        return 1
-    export_person(graph, person, args.slug, resolved, registered_source=args.url, warnings=warnings)
-    print(f"Valid WebID: {person}. Keycloak account control still needs private review.")
-    for warning in warnings:
+    print(f"Valid WebID: {outcome.record['webid']}. Keycloak account control still needs private review.")
+    for warning in outcome.warnings or []:
         print(f"Warning: {warning['field']}: {warning['reason']}. {warning['action']}.")
+    # Same stable summaries as the public report. Private preflight warnings
+    # above remain useful for the maintainer; these records contain no values.
+    print("Checks: " + json.dumps(public_checks(outcome.row["checks"]), ensure_ascii=False))
     return 0
 
 

@@ -94,3 +94,19 @@ class TestPagesPreview(unittest.TestCase):
         self.report.write_text('{"stateful":false,"profiles":[]}', encoding="utf-8")
         self.assertNotEqual(self.build().returncode, 0)
         self.assertFalse(self.output.exists())
+
+
+def test_latest_release_only_links_known_uploaded_assets():
+    from dbpedians.publish.pages_preview import release_links
+    tag = "dbpedians-kg-2026-12-22T081700Z"
+    result = release_links({"tag_name": tag, "assets": [
+        {"name": "profiles.nt.gz", "state": "uploaded", "browser_download_url": "https://evil.test/PRIVATE"},
+        {"name": "profiles-by-source.zip", "state": "new"},
+        {"name": "unknown-private", "state": "uploaded"},
+        {"name": "dataset-manifest.json", "state": "uploaded"},
+    ]})
+    assert f"/releases/tag/{tag}" in result
+    assert f"/releases/download/{tag}/profiles.nt.gz" in result
+    assert f"/releases/download/{tag}/dataset-manifest.json" in result
+    assert "profiles-by-source.zip" not in result and "PRIVATE" not in result and "unknown-private" not in result
+    assert "/releases/latest" in release_links({"tag_name": "<script>PRIVATE</script>"})

@@ -6,7 +6,7 @@
 <title>Fictional profile tests · DBpedians KG</title>
 <style>
 body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
-table { border-collapse: collapse; } th, td { padding: .5rem; border-bottom: 1px solid #bbb; text-align: left; }
+table { border-collapse: collapse; } .table-wrap { overflow-x: auto; } details { min-width: 13rem; } details[open] { min-width: 24rem; max-width: 40rem; } code { overflow-wrap: anywhere; } th, td { padding: .5rem; border-bottom: 1px solid #bbb; text-align: left; }
 </style>
 </head>
 <body>
@@ -30,6 +30,25 @@ or private parser errors are rendered in this table.</p>
 <thead><tr><th>Fictional case</th><th>Expected storage</th><th>Actual storage</th><th>Projection status</th><th>Check and action</th><th>Result</th></tr></thead>
 <tbody>${consent_rows}</tbody>
 </table>
+<h2 id="profile-diagnostics">Fictional profile diagnostics</h2>
+<p>Same per-profile check records and counts as the community dashboard. These authored fictional
+examples are not community profiles; no raw artifact links or rejected values appear.</p>
+<p>${diagnostic_counts}</p>
+<p>${diagnostic_triples} distinct approved triples, ${diagnostic_links} external link triples.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Profile</th><th>Latest attempt</th><th>Served</th><th>Warnings</th><th>Triples</th><th>Source</th><th>Representations</th>
+<th>Times (UTC)</th><th>Details</th></tr></thead>
+<tbody>${diagnostic_rows}</tbody>
+</table></div>
+<h3>Fictional lifecycle: failed update, previously approved graph still served</h3>
+<p>The older source had a candidate link. The newer source changed it to rdfs:seeAlso but lacked
+a required name, so it was not published. The stale graph intentionally retains the older
+candidate link, not a link classification defect. Fictional timestamps identify the two revisions.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Profile</th><th>Latest attempt</th><th>Served</th><th>Warnings</th><th>Triples</th><th>Source</th><th>Representations</th>
+<th>Times (UTC)</th><th>Details</th></tr></thead>
+<tbody>${stale_rows}</tbody>
+</table></div>
 </main>
 </body>
 </html>

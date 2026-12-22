@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from urllib.parse import urldefrag
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, RDF, URIRef
 from rdflib.compare import isomorphic
 from rdflib.namespace import PROV
 
@@ -12,8 +12,10 @@ from ..extract.rdfio import parse
 from ..extract.registry import canonical, canonical_turtle, web_url
 from ..extract.snapshots import SnapshotError
 from .checks import check, skipped_after, DEFINITIONS
-from .export import LINKS, export_person, normalize_projection
-from .validator import verify_identity, validate_person
+from .export import export_person, normalize_projection
+from .validator import D, DBPEDIAN, verify_identity, validate_person
+from rdflib.namespace import FOAF
+from .diagnostics import readiness, dispositions
 
 
 def eligibility_scope(config):
@@ -45,7 +47,7 @@ def restore_prior(entry, item, *, expected_person=None, local=False):
         return None
     document = record["source"] if local else entry.url
     if normalize_projection(graph, URIRef(record["id"]), URIRef(record["webid"]), document):
-        item = source_state.snapshot(entry.slug, entry.url, item["last_validated_at"], graph, record)
+        item = source_state.snapshot(entry.slug, entry.url, item["last_validated_at"], graph, record, transformed_at=item.get("transformed_at"))
     return graph, record, item
 
 
@@ -79,7 +81,7 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
         checks.append(check(current, "pass"))
         current = "storage.opt_in"
         if policy is None:
-            checks.append(check(current, "skipped"))
+            checks.append(check(current, "skipped", reason="policy.retention-disabled"))
         else:
             if not permitted or not policy(entry, graph, person):
                 raise SnapshotError("storage.denied")
@@ -96,19 +98,23 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
                 current = "person.name"
             raise
         checks.extend((check("person.type", "pass"), check("person.name", "pass")))
+        checks.extend(readiness(graph, person, snap.final_url))
         current = "output.provenance"
         document = snap.final_url if local else entry.url
         out, record = projection(graph, person, entry.slug, snap.final_url,
                                  registered_source=document, warnings=warnings)
-        for predicate in LINKS:
-            values = list(graph.objects(person, predicate))
-            if values:
-                accepted = sum(isinstance(v, URIRef) and web_url(str(v)) for v in values)
-                rejected = len(values) - accepted
-                checks.append(check("link.iri", "fail" if rejected else "pass",
-                                    predicate=str(predicate), accepted=accepted, rejected=rejected,
-                                    reason="link.invalid" if rejected else None,
-                                    action="use-absolute-http-iri" if rejected else None))
+        identity = URIRef(canonical(entry.slug))
+        current = "output.person-type"
+        if not {FOAF.Person, D.DBpID} <= set(out.objects(identity, RDF.type)) or (
+                (person, RDF.type, DBPEDIAN) in graph and (identity, RDF.type, DBPEDIAN) not in out):
+            raise ValueError("Required projected person type lost")
+        record = {**record, "asserted_dbpedian": (person, RDF.type, DBPEDIAN) in graph}
+        checks.append(check(current, "pass"))
+        checks.extend(dispositions(graph, person, out, identity, warnings))
+        if any(c["id"] == "output.link-mapping" and c["outcome"] == "fail" for c in checks):
+            current = "output.link-mapping"
+            raise ValueError("Approved link mapping lost")
+        current = "output.provenance"
         expected = (URIRef(canonical_turtle(entry.slug)), PROV.wasDerivedFrom,
                     URIRef(urldefrag(document)[0]))
         if set(out.triples((None, PROV.wasDerivedFrom, None))) != {expected}:
@@ -120,10 +126,10 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
                 raise ValueError("Different graphs")
         checks.append(check(current, "pass"))
         retrieved = snap.retrieved_at.isoformat()
-        item = source_state.snapshot(entry.slug, entry.url, retrieved, out, record)
+        item = source_state.snapshot(entry.slug, entry.url, retrieved, out, record, transformed_at=now.isoformat())
         row = {**base, "status": "valid", "served": "current",
                "retrieved_at": retrieved, "last_validated_at": retrieved,
-               "resolved_source": record["source"], "transformed_at": now.isoformat(),
+               "resolved_source": record["source"], "transformed_at": now.isoformat(), "served_transformed_at": now.isoformat(),
                "rdf_sha256": item["rdf_sha256"], "checks": skipped_after(checks, replay=replay)}
         return Attempt(row, out, record, item, warnings)
     except Exception as exc:
@@ -136,10 +142,11 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
             checks = [check("storage.opt_in", "fail", reason="storage.denied", action="review-storage-permission")]
         else:
             action = "maintainer-review" if current.startswith("output.") else "review-source"
-            checks.append(check(current, "fail", reason=code, action=action))
+            if not any(c["id"] == current and c["outcome"] == "fail" for c in checks):
+                checks.append(check(current, "fail", reason=code, action=action))
             checks = skipped_after(checks, replay=replay)
         row = {**base, "status": "missing", "served": "unavailable", "checks": checks}
-        if snap is not None and eligible:
+        if snap is not None and not denied:
             row["retrieved_at"] = snap.retrieved_at.isoformat()
         if current == "identity.webid" and store is not None:
             store.remove(entry.slug)
@@ -166,6 +173,8 @@ def process_entry(entry, read, context, *, now, replay=False, policy=None, permi
                     graph, record, item = restored
                     row.update(status="stale", served="stale", last_validated_at=item["last_validated_at"],
                                resolved_source=record["source"], rdf_sha256=item["rdf_sha256"])
+                    if item.get("transformed_at"):
+                        row["served_transformed_at"] = item["transformed_at"]
                     return Attempt(row, graph, record, item, warnings, exc)
         return Attempt(row, warnings=None if denied else warnings,
                        error=SnapshotError("storage.denied") if denied else exc)

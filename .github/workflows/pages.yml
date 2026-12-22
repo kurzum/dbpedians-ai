@@ -120,15 +120,21 @@ jobs:
       - name: Build from existing public state
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          release_args=()
+          if gh api "/repos/$GITHUB_REPOSITORY/releases/latest" > build/release-metadata.json && jq -e 'type == "object"' build/release-metadata.json >/dev/null; then
+            release_args=(--release-metadata build/release-metadata.json)
+          fi
           python -m dbpedians.publish.pages_preview \
             --public-report build/public-state/crawl-report.json \
             --checkpoint build/public-state \
             --revision "$EXPECTED_SHA" \
             --state-revision "$(git -C build/public-state rev-parse HEAD)" \
             --run-id "$GITHUB_RUN_ID" \
+            "${release_args[@]}" \
             --output build/site
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

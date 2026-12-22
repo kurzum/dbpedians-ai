@@ -7,7 +7,9 @@
 <style>
 body { max-width: 62rem; margin: 3rem auto; padding: 0 1rem; font: 1.05rem/1.5 system-ui, sans-serif; }
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; }
+table { border-collapse: collapse; width: 100%; min-width: 62rem; }
+details { min-width: 12rem; } details[open] { min-width: 24rem; max-width: 40rem; }
+code { overflow-wrap: anywhere; }
 th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #bbb; }
 dt { margin-top: .6rem; font-weight: 600; }
 dd { margin-inline-start: 0; overflow-wrap: anywhere; }
@@ -20,12 +22,14 @@ dd { margin-inline-start: 0; overflow-wrap: anywhere; }
 <h2>Profile processing</h2>
 <p>${row_count} registered profiles. The website and crawl snapshot are built separately.
 Pending means no matching result is available for this registration in the pinned snapshot.
-The representations below use the pinned snapshot, not a fresh crawl.</p>
+The representations below use the pinned snapshot, not a fresh crawl. Latest attempted checks and currently served approved data are independent.</p>
+<p>${summary_counts}</p>
+<p><strong>${triples}</strong> distinct triples and <strong>${links}</strong> external link triples in the actually served approved graphs. Link count excludes provenance, license and the canonical identity link. Older snapshots may lack check or transformation records; unavailable does not mean zero.</p>
 <p>${status_summary}</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th scope="col">Profile</th><th scope="col">Status</th><th scope="col">Source</th><th scope="col">Representations</th>
-<th scope="col">Last checked (UTC)</th><th scope="col">Last validated (UTC)</th></tr></thead>
+<thead><tr><th scope="col">Profile</th><th scope="col">Latest attempt</th><th scope="col">Served</th><th scope="col">Warnings</th><th scope="col">Triples</th><th scope="col">Source</th><th scope="col">Representations</th>
+<th scope="col">Times (UTC)</th><th scope="col">Details</th></tr></thead>
 <tbody>${profile_table}</tbody>
 </table>
 </div>
@@ -42,12 +46,12 @@ The representations below use the pinned snapshot, not a fresh crawl.</p>
 These are test cases, not registered community members.</p>
 <p><a href="${repo}/actions/workflows/source-replay.yml">Fictional snapshot and offline replay checks</a>.
 Real raw document retention is not enabled.</p>
-<p><a href="tests/#storage-consent">Fictional storage opt-in outcomes</a>. See the <a href="https://github.com/kurzum/dbpedians-ai/blob/main/docs/storage-consent.md">proposed storage and withdrawal notice</a>.</p>
+<p><a href="tests/#storage-consent">Fictional storage opt-in outcomes</a> · <a href="tests/#profile-diagnostics">Fictional contributor diagnostics and lifecycle</a>. See the <a href="https://github.com/kurzum/dbpedians-ai/blob/main/docs/storage-consent.md">proposed storage and withdrawal notice</a>.</p>
 <h2>Resources</h2>
 <ul>
 <li><a href="${repo}">Repository and contributor guide</a></li>
 <li><a href="${repo}/blob/${revision}/profiles.tsv">Source registry at this revision</a></li>
-<li><a href="${repo}/releases/latest">Latest dataset release</a> (full downloads)</li>
+<li>${release_links} (full downloads)</li>
 <li><a href="${repo}/issues/1">Maintenance roadmap</a></li>
 <li><a href="${run_url}">Pages build and deployment</a></li>
 <li><a href="${repo}/actions/workflows/dataset-daily.yml">Daily dataset workflow</a></li>

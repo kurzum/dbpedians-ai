@@ -542,3 +542,145 @@ def test_storage_opt_in_ill_typed_lexical_is_never_normalized_into_consent(recwa
     assert {str(v) for v in graph.objects(person, CONSENT)} == {"TRUE", "true"}
     assert not consent_to_store(Entry("test-opt-lexical-json", url, True), graph, person)
     assert not any("TRUE" in str(w.message) for w in recwarn)
+
+
+def test_m5_field_mapping_type_workplace_nickname():
+    from rdflib import RDF
+    from dbpedians.transform.validator import DBPEDIAN, D, verify_identity
+    from dbpedians.transform.export import export_person
+    path = CASES / "consent/fields.ttl"
+    url = BASE + "consent/fields.ttl"
+    slug = "test-opt-fields"
+    source = parse(path.read_bytes(), url, "text/turtle", cli.context_from(ROOT))
+    webid = verify_identity(source, slug, url, url)
+    graph, record = export_person(source, webid, slug, url)
+    canonical_person = URIRef(canonical(slug))
+    assert {FOAF.Person, D.DBpID, DBPEDIAN} <= set(graph.objects(canonical_person, RDF.type))
+    assert (canonical_person, FOAF.workplaceHomepage, URIRef("https://example.test/workplace")) in graph
+    assert set(graph.objects(canonical_person, D.organization)) == {Literal("Fictional organization")}
+    assert not list(graph.objects(canonical_person, FOAF.nick))
+    assert record["asserted_dbpedian"] is True
+
+
+def test_m5_four_groups_warning_only_refresh_and_safe_mapping(tmp_path):
+    """Same projected graph: warning-only update is not a new release candidate."""
+    from datetime import datetime, timedelta, timezone
+    from dbpedians import replay, source_state
+    from dbpedians.extract.registry import Entry
+    from dbpedians.extract.snapshots import SnapshotStore
+    from dbpedians.transform.consent import consent_to_store
+    from dbpedians.transform.checks import warning_count
+    from dbpedians.publish.pages_preview import profile_rows, summary_counts
+    from dbpedians.publish.release_check import decision
+    from dbpedians.publish.test_profiles import consent_inputs
+    from dbpedians.publish.diagnostics import check_details
+    from dbpedians.publish.dataset_bundle import make_bundle, MANIFEST
+    rows, sources = consent_inputs(CASES)
+    case = next(r for r in rows if r["slug"] == "test-opt-links")
+    entry = Entry(case["slug"], BASE+case["file"], True)
+    payload, media = sources[entry.url]
+    store = SnapshotStore(tmp_path/"raw")
+    now = datetime.now(timezone.utc)
+    first, second = tmp_path/"first", tmp_path/"second"
+    def run(out, data, stamp, prior=None):
+        replay.project([entry], store, out, cli.context_from(ROOT), eligible=consent_to_store,
+                       approved_slugs={entry.slug}, now=stamp, retrieve=lambda url:(data,url,media),
+                       previous_state=prior)
+    run(first, payload, now)
+    before = _consent_report(first)[entry.slug]
+    assert warning_count(before["checks"]) == 1
+    assert _consent_check(before, "link.iri")["accepted"] == 9
+    baseline = tmp_path/"bundle"
+    make_bundle(first, first/"state.json", baseline, "a"*64, fixtures=True, daily=True)
+    revised = payload.replace(b',\n        "PRIVATE-OPTIN-INVALID-LINK"', b"")
+    assert revised != payload
+    run(second, revised, now+timedelta(seconds=1), first/"state.json")
+    after = _consent_report(second)[entry.slug]
+    assert warning_count(after["checks"]) == 0
+    assert decision(second, 0, baseline/MANIFEST)["decision"] == "unchanged"
+    assert (first/"profiles.nt").read_bytes() == (second/"profiles.nt").read_bytes()
+    graph = source_state.restore(entry.slug, source_state.load(second/"state.json", fixtures=True)[entry.slug])[0]
+    html, first_counts = profile_rows([before], [entry], {entry.slug}, {entry.slug: graph}, fictional=True)
+    html2, after_counts = profile_rows([after], [entry], {entry.slug}, {entry.slug: graph}, fictional=True)
+    assert "Usable with 1 warning" in html and "9 accepted, 1 rejected" in html
+    assert "Use an absolute HTTP(S) IRI." in html
+    assert "Usable with 1 warning" not in html2
+    for heading in ("Profile readiness", "Identity verification", "Linking", "Transformation transparency"):
+        assert heading in html
+    assert "awaiting manual Keycloak review" in html
+    assert first_counts["valid"] == 1 and first_counts["with_warnings"] == 1 and after_counts["with_warnings"] == 0
+    assert "Successful: 1" in summary_counts(first_counts)
+    # A hostile unknown predicate, reason/action string or extra field cannot
+    # become public check detail; denied rows cannot display other group records.
+    malicious = {"checks": [{"id":"link.iri","outcome":"fail","predicate":"https://example.test/PRIVATE-PRED",
+                             "reason":"PRIVATE-REASON","action":"PRIVATE-ACTION","rejected":1,
+                             "raw":"PRIVATE-RAW"}]}
+    assert "PRIVATE" not in check_details(malicious)
+    malicious["checks"].append({"id":"storage.opt_in","outcome":"fail","reason":"storage.denied","raw":"PRIVATE"})
+    minimal = check_details(malicious)
+    assert "Storage permission denied" in minimal and "Linking" not in minimal and "PRIVATE" not in minimal
+
+
+def test_m5_source_field_audit_and_output_type_defect_stales(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from rdflib import RDF
+    from dbpedians import replay, source_state
+    from dbpedians.transform.consent import consent_to_store
+    from dbpedians.transform.validator import DBPEDIAN
+    from dbpedians.transform.export import export_person
+    from dbpedians.extract.registry import Entry
+    from dbpedians.extract.snapshots import SnapshotStore
+    from dbpedians.publish.diagnostics import check_details
+    from dbpedians.publish.test_profiles import consent_inputs
+    from dbpedians.publish.release_check import decision
+    from dbpedians.publish.dataset_bundle import make_bundle, MANIFEST
+    rows, sources = consent_inputs(CASES)
+    cases = [r for r in rows if r["slug"] in {"test-opt-fields", "test-opt-true-jsonld"}]
+    entries = [Entry(r["slug"], BASE+r["file"], True) for r in cases]
+    slugs = {e.slug for e in entries}
+    store = SnapshotStore(tmp_path/"raw")
+    now = datetime.now(timezone.utc)
+    def retrieve(url):
+        data, media = sources[url]
+        # Unknown field with private predicate/value; retained raw only in local fiction.
+        if url.endswith("/fields.ttl"):
+            data += b'\n<#me> <https://example.test/PRIVATE-ARBITRARY-PRED> "PRIVATE-OMITTED-VALUE" .'
+        return data, url, media
+    seed = tmp_path/"seed"
+    replay.project(entries, store, seed, cli.context_from(ROOT), retrieve=retrieve,
+                   approved_slugs=slugs, eligible=consent_to_store, now=now)
+    row = _consent_report(seed)["test-opt-fields"]
+    assert _consent_check(row, "person.dbpedian")["outcome"] == "pass"
+    assert _consent_check(row, "license.source")["reason"] == "license.recognized"
+    assert _consent_check(row, "person.nick")["outcome"] == "pass"
+    assert "intentionally omitted" in check_details(row)
+    assert "unclassified related link" in check_details(row)
+    assert "PRIVATE" not in check_details(row)
+    assert "PRIVATE" not in (seed/"crawl-report.json").read_text()
+    state = source_state.load(seed/"state.json", fixtures=True)
+    out, _ = source_state.restore("test-opt-fields", state["test-opt-fields"])
+    identity = URIRef(canonical("test-opt-fields"))
+    assert (identity, RDF.type, DBPEDIAN) in out
+    baseline = tmp_path/"bundle"
+    make_bundle(seed, seed/"state.json", baseline, "a"*64, fixtures=True, daily=True)
+    def defective(graph, person, slug, *args, **kwargs):
+        out, record = export_person(graph, person, slug, *args, **kwargs)
+        out.remove((URIRef(canonical(slug)), RDF.type, DBPEDIAN))
+        return out, record
+    stalled = tmp_path/"stalled"
+    replay.project(entries, store, stalled, cli.context_from(ROOT), eligible=consent_to_store,
+                   approved_slugs=slugs, now=now+timedelta(seconds=1), projection=defective,
+                   previous_state=seed/"state.json")
+    latest = _consent_report(stalled)["test-opt-fields"]
+    assert latest["status"] == "stale"
+    assert latest["served_transformed_at"] == row["transformed_at"]
+    assert _consent_check(latest, "output.person-type")["outcome"] == "fail"
+    assert decision(stalled, 0, baseline/MANIFEST)["decision"] == "unchanged"
+    assert "Maintainer: inspect the failing output check" in check_details(latest)
+    # Even isomorphic serializers of a corrupted output cannot pass an
+    # asserted-source type checkpoint guard.
+    out.remove((identity, RDF.type, DBPEDIAN))
+    bad = source_state.snapshot("test-opt-fields", state["test-opt-fields"]["registry_source"],
+                                now.isoformat(), out, state["test-opt-fields"]["record"])
+    with pytest.raises(ValueError):
+        source_state.restore("test-opt-fields", bad)

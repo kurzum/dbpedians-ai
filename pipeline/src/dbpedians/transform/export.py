@@ -9,11 +9,11 @@ from rdflib.namespace import DCTERMS, FOAF, OWL, PROV, RDFS, SKOS
 
 from ..assets import default_assets
 from ..extract.registry import canonical, canonical_turtle, web_url
-from .validator import D, NAMES, S, SH
+from .validator import D, DBPEDIAN, NAMES, S, SH
 
 TEXT = {
     "name": NAMES, "summary": (S.description, SH.description, DCTERMS.description),
-    "organization": (S.affiliation, SH.affiliation, D.organization, FOAF.workplaceHomepage),
+    "organization": (S.affiliation, SH.affiliation, D.organization),
     "expertise": (S.knowsAbout, SH.knowsAbout, D.expertise), "country": (D.country,),
     "chapter": (D.chapter,), "project": (D.project, FOAF.currentProject, FOAF.pastProject),
     "contribution": (D.contribution,), "role": (D.role, S.jobTitle, SH.jobTitle),
@@ -24,7 +24,7 @@ OUTPUT = {
     "project": D.project, "contribution": D.contribution, "role": D.role,
 }
 LINKS = {
-    FOAF.homepage: "Homepage", FOAF.account: "Account", S.sameAs: "Profile",
+    FOAF.homepage: "Homepage", FOAF.workplaceHomepage: "Workplace homepage", FOAF.account: "Account", S.sameAs: "Profile",
     SH.sameAs: "Profile", RDFS.seeAlso: "Related", D.candidateLinks: "Candidate",
 }
 
@@ -50,18 +50,24 @@ def public_url(value, predicate, warnings, *, https=False):
     return False
 
 
+def text_value(graph, obj, field):
+    """Apply the same text rule for projection and safe disposition counts."""
+    if isinstance(obj, Literal):
+        term = str(obj).strip()
+    else:
+        label = next((str(x).strip() for p in (SKOS.prefLabel, RDFS.label, FOAF.name, S.name)
+                      for x in graph.objects(obj, p) if isinstance(x, Literal)), "")
+        term = label or (str(obj) if isinstance(obj, URIRef) and web_url(str(obj)) else "")
+    return term[:1200 if field == "summary" else 300]
+
+
 def values(graph, person, predicates, field, warnings):
     out = set()
     for pred in predicates:
         for obj in graph.objects(person, pred):
-            if isinstance(obj, Literal):
-                term = str(obj).strip()
-            else:
-                label = next((str(x).strip() for p in (SKOS.prefLabel, RDFS.label, FOAF.name, S.name)
-                              for x in graph.objects(obj, p) if isinstance(x, Literal)), "")
-                term = label or (str(obj) if isinstance(obj, URIRef) and web_url(str(obj)) else "")
+            term = text_value(graph, obj, field)
             if term:
-                out.add(term[:1200 if field == "summary" else 300])
+                out.add(term)
             elif field != "name":
                 rejected(warnings, pred, "Value has no usable text or label",
                          "Supply nonempty text, a labeled resource, or an HTTP(S) IRI")
@@ -115,6 +121,9 @@ def export_person(graph: Graph, person: URIRef, slug: str, source: str, *, regis
     out.bind("dct", DCTERMS)
     out.add((identity, RDF.type, FOAF.Person))
     out.add((identity, RDF.type, D.DBpID))
+    asserted_dbpedian = (person, RDF.type, DBPEDIAN) in graph
+    if asserted_dbpedian:
+        out.add((identity, RDF.type, DBPEDIAN))
     normalize_projection(out, identity, person, registered_source or source)
     out.add((identity, DCTERMS.source, URIRef(source)))
     for license in set(graph.objects(person, DCTERMS.license)) | set(graph.objects(URIRef(source), DCTERMS.license)):
@@ -143,5 +152,6 @@ def export_person(graph: Graph, person: URIRef, slug: str, source: str, *, regis
         out.add((identity, FOAF.img, URIRef(image)))
     return out, {"slug": slug, "id": str(identity), "name": fields.pop("name")[0],
                  "image": image, "source": source, "webid": str(person),
+                 "asserted_dbpedian": asserted_dbpedian,
                  "links": [{"url": url, "labels": sorted(labels)} for url, labels in sorted(links.items())],
                  **fields}

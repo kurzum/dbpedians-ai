@@ -75,7 +75,7 @@ def consent_inputs(root):
     return rows, sources
 
 
-def observed_consent_cases(rows, sources):
+def observed_consent_cases(rows, sources, *, graphs=False):
     """Model the actual pre-storage decision and check on removable local fixture bytes."""
     from ..extract.registry import Entry
     from ..extract.snapshots import SnapshotStore
@@ -92,12 +92,17 @@ def observed_consent_cases(rows, sources):
         results = project(entries, store, work / "projection", cli.context_from(None),
                           retrieve=retrieve, approved_slugs={e.slug for e in entries},
                           eligible=consent_to_store)
-        return {result["slug"]: (result, "allow" if store.path(result["slug"]).is_dir() else "deny")
-                for result in results}
+        observed = {result["slug"]: (result, "allow" if store.path(result["slug"]).is_dir() else "deny")
+                    for result in results}
+        if graphs:
+            from .. import source_state
+            state = source_state.load(work / "projection" / "state.json", fixtures=True)
+            return observed, {slug: source_state.restore(slug, item)[0] for slug, item in state.items()}
+        return observed
 
 
-def render_consent_cases(rows, sources):
-    results = observed_consent_cases(rows, sources)
+def render_consent_cases(rows, sources, *, results=None):
+    results = observed_consent_cases(rows, sources) if results is None else results
     table = []
     for row in rows:
         result, retained = results[row["slug"]]
@@ -119,6 +124,50 @@ def render_consent_cases(rows, sources):
             '<td>Verified</td></tr>'
         )
     return "\n".join(table)
+
+
+def render_diagnostic_cases(rows, sources, results, graphs):
+    """Reuse the actual consent test outcomes; separate fictional counts."""
+    from ..extract.registry import Entry
+    from .pages_preview import profile_rows, summary_counts
+    entries = [Entry(row["slug"], TEST_BASE + row["file"], True) for row in rows]
+    table, counts = profile_rows([result for result, _ in results.values()], entries, set(graphs),
+                                 graphs, fictional=True)
+    from .diagnostics import graph_statistics
+    triples, links = graph_statistics(graphs)
+    return table, summary_counts(counts), triples, links
+
+
+def render_stale_diagnostic_case(rows, sources):
+    """A deliberately broken fictional update keeps its prior approved graph."""
+    from datetime import datetime, timedelta, timezone
+    from ..extract.registry import Entry
+    from ..extract.snapshots import SnapshotStore
+    from ..replay import project
+    from ..transform.consent import consent_to_store
+    from .. import source_state
+    from .pages_preview import profile_rows
+    row = next(r for r in rows if r["slug"] == "test-opt-fields")
+    entry = Entry(row["slug"], TEST_BASE + row["file"], True)
+    payload, media = sources[entry.url]
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        store = SnapshotStore(work / "raw")
+        # Simulate an older assertion in the source, not a new mapping rule.
+        legacy = payload.replace(b"rdfs:seeAlso", b"dbpedians:candidateLinks")
+        project([entry], store, work / "prior", cli.context_from(None), eligible=consent_to_store,
+                approved_slugs={entry.slug}, now=now, retrieve=lambda url: (legacy, url, media))
+        broken = payload.replace(b'    foaf:name "Fictional Fields" ;\n', b"")
+        result = project([entry], store, work / "next", cli.context_from(None), eligible=consent_to_store,
+                         approved_slugs={entry.slug}, now=now+timedelta(days=1), retrieve=lambda url: (broken, url, media),
+                         previous_state=work / "prior" / "state.json")
+        item = source_state.load(work / "next" / "state.json", fixtures=True)[entry.slug]
+        graph, _ = source_state.restore(entry.slug, item)
+        if result[0]["status"] != "stale" or result[0]["last_validated_at"] != now.isoformat():
+            raise ValueError("Fictional stale scenario did not retain approved state")
+        table, _ = profile_rows(result, [entry], {entry.slug}, {entry.slug: graph}, fictional=True)
+        return table
 
 def observed_cases(rows, sources):
     with tempfile.TemporaryDirectory() as work:
@@ -172,8 +221,13 @@ def publish_test_profiles(output, entries):
         )
     if any("Unexpected result" in row for row in table):
         raise ValueError("Fictional profile tests did not match the manifest")
+    observed, graphs = observed_consent_cases(consent_rows, consent_sources, graphs=True)
+    diagnostic_rows, diagnostic_counts, diagnostic_triples, diagnostic_links = render_diagnostic_cases(consent_rows, consent_sources, observed, graphs)
     (output / "tests" / "index.html").write_text(
         template("website/templates/test-profiles.html", rows="\n".join(table),
-                 consent_rows=render_consent_cases(consent_rows, consent_sources)) + "\n", encoding="utf-8"
+                 consent_rows=render_consent_cases(consent_rows, consent_sources, results=observed),
+                 diagnostic_rows=diagnostic_rows, diagnostic_counts=diagnostic_counts,
+                 diagnostic_triples=diagnostic_triples, diagnostic_links=diagnostic_links,
+                 stale_rows=render_stale_diagnostic_case(consent_rows, consent_sources)) + "\n", encoding="utf-8"
     )
     return len(rows), files

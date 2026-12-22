@@ -27,6 +27,8 @@ GitHub Actions checks the sources daily and publishes a new data version only wh
 
 Raw profile retention is not enabled for real contributors. See the [proposed storage opt-in and withdrawal notice](docs/storage-consent.md) and [fictional opt-in checks](https://dbpedians.dbpedia.org/tests/#storage-consent).
 
+The [profile diagnostics guide](docs/profile-diagnostics.md) describes the current checks and field mappings, with [fictional outcomes](https://dbpedians.dbpedia.org/tests/#profile-diagnostics).
+
 ## Linking your DBpedians profile
 
 ### Required identity link
