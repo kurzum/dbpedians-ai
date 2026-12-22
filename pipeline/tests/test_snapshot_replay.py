@@ -454,10 +454,17 @@ def test_shared_production_crawl_fixture_policy_parity(tmp_path):
         if slug == A:
             out.remove((None, PROV.wasDerivedFrom, None))
         return out, record
+    def defective_shape(graph, person, slug, *args, **kwargs):
+        from rdflib.namespace import FOAF
+        out, record = export.export_person(graph, person, slug, *args, **kwargs)
+        if slug == A:
+            out.remove((None, FOAF.name, None))
+        return out, record
     previous = None
     for i, (transport, projection) in enumerate(((fetch, export.export_person),
                                                 (no_name, export.export_person),
                                                 (fetch, defective),
+                                                (fetch, defective_shape),
                                                 (fetch, export.export_person))):
         l, r = tmp_path / f"live{i}", tmp_path / f"replay{i}"
         live(l, transport, init=i==0, projection=projection)
@@ -477,7 +484,11 @@ def test_shared_production_crawl_fixture_policy_parity(tmp_path):
         for slug in (A, B, C):
             assert rows(l)[slug]["status"] == rows(r)[slug]["status"]
             assert rows(l)[slug]["checks"] == rows(r)[slug]["checks"]
+        if i == 3:
+            assert rows(l)[A]["status"] == "stale"
+            assert check(l, A, "output.shacl")["outcome"] == "fail"
         if i == 0:
+            assert check(l, A, "output.shacl")["outcome"] == "pass"
             make_bundle(r, previous, baseline, COMMIT, fixtures=True, daily=True)
         else:
             assert decision(r, 0, baseline / MANIFEST)["decision"] == decision(l, 0, baseline / MANIFEST)["decision"] == "unchanged"

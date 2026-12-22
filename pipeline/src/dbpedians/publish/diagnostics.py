@@ -27,6 +27,7 @@ REASONS = {
     "output.person-type.failed": "The source type assertion was lost in the projected graph.",
     "output.link-mapping.failed": "An approved source link was lost in the pipeline projection.",
     "output.provenance.failed": "Canonical projection provenance is missing or incorrect.",
+    "output.shacl.failed": "The projection does not conform to the published SHACL shapes.",
     "output.equivalence.failed": "The public RDF representations do not agree.",
     "storage.denied": "Storage permission denied; no raw document or projection was retained.",
     "snapshot.missing": "No eligible saved source is available.",
@@ -88,7 +89,7 @@ def check_item(check):
         detail.append(action)
     reason = REASONS.get(check.get("reason"), "")
     if check["id"] == "output.shacl" and check["outcome"] == "skipped":
-        reason = "Full published SHACL is tested in CI, not repeated by the dashboard."
+        reason = "No recorded output SHACL result for this processing attempt."
     context = " · ".join([outcome, compact(check["predicate"])] if "predicate" in check else [outcome])
     return '<li><code>' + escape(" · ".join(detail)) + '</code> <strong>' + escape(context) + "</strong>" + (
         f" <span>{escape(reason)}</span>" if reason else "") + "</li>"
