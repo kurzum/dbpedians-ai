@@ -1,0 +1,22 @@
+name: Update DBpedians milestones
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/roadmap-m45.yml]
+permissions:
+  issues: write
+jobs:
+  milestones:
+    if: github.repository == 'kurzum/dbpedians-ai'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Insert M4.5 and update M5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          api="repos/$GITHUB_REPOSITORY/milestones"
+          if ! gh api "$api?state=all" --jq '.[].title' | grep -q '^M4\.5 '; then
+            gh api "$api" -f title='M4.5 — Reprocess profiles without recrawling' -f description='Separate extraction from transformation and publication. Test removable GitHub Actions snapshots with fictional profiles before enabling opt-in retention in M5.' --jq '.html_url'
+          fi
+          gh api -X PATCH "$api/5" -f title='M5 — Profile validation, ontology and diagnostics' -f description='Test storage consent per profile, preserve dbo:DBpedian and distinguish blocking errors from individual field warnings on the diagnostic homepage.' --jq '.html_url'
