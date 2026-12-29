@@ -4,13 +4,13 @@
       "slug": "kurzum",
       "source": "https://kurzum.github.io/profile.jsonld",
       "status": "valid",
-      "checked_at": "2026-12-28T17:53:13.815570+00:00",
-      "retrieved_at": "2026-12-28T17:53:13.815570+00:00",
-      "last_validated_at": "2026-12-28T17:53:13.815570+00:00",
+      "checked_at": "2026-12-29T15:49:26.445485+00:00",
+      "retrieved_at": "2026-12-29T15:49:26.445485+00:00",
+      "last_validated_at": "2026-12-29T15:49:26.445485+00:00",
       "rdf_sha256": "15924fc88734857a032e57c46f203ee79be1a77f8686ab6726891c0f3df6e983",
       "served": "current",
-      "transformed_at": "2026-12-28T17:53:13.815570+00:00",
-      "served_transformed_at": "2026-12-28T17:53:13.815570+00:00",
+      "transformed_at": "2026-12-29T15:49:26.445485+00:00",
+      "served_transformed_at": "2026-12-29T15:49:26.445485+00:00",
       "checks": [
         {
           "phase": 1,
@@ -135,8 +135,8 @@
           "outcome": "pass",
           "predicate": "http://xmlns.com/foaf/0.1/name",
           "reason": "policy.field-mapped",
-          "submitted": 1,
-          "kept": 1
+          "kept": 1,
+          "submitted": 1
         },
         {
           "phase": 3,
@@ -145,8 +145,8 @@
           "outcome": "pass",
           "predicate": "http://xmlns.com/foaf/0.1/nick",
           "reason": "policy.nick-excluded",
-          "submitted": 1,
-          "omitted": 1
+          "omitted": 1,
+          "submitted": 1
         },
         {
           "phase": 3,
@@ -155,10 +155,10 @@
           "outcome": "pass",
           "predicate": "http://xmlns.com/foaf/0.1/img",
           "reason": "policy.field-mapped",
-          "submitted": 1,
-          "omitted": 0,
           "kept": 1,
-          "changed": 0
+          "omitted": 0,
+          "changed": 0,
+          "submitted": 1
         },
         {
           "phase": 3,
@@ -167,10 +167,10 @@
           "outcome": "pass",
           "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
           "reason": "policy.field-mapped",
-          "submitted": 2,
-          "omitted": 0,
           "kept": 2,
-          "changed": 0
+          "omitted": 0,
+          "changed": 0,
+          "submitted": 2
         },
         {
           "phase": 3,
@@ -179,10 +179,10 @@
           "outcome": "pass",
           "predicate": "http://www.w3.org/2002/07/owl#sameAs",
           "reason": "policy.field-mapped",
-          "submitted": 1,
-          "omitted": 0,
           "kept": 0,
-          "changed": 1
+          "omitted": 0,
+          "changed": 1,
+          "submitted": 1
         },
         {
           "phase": 3,
